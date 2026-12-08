@@ -767,6 +767,21 @@
   .pf-champ { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
   .pf-champ img { width: 28px; height: 28px; border-radius: 8px; }
   .pf-champ svg { color: var(--text-muted); flex: none; }
+  .ban-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  .ban-toolbar p { margin: 0; color: var(--text-secondary); }
+  .ban-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 16px; align-items: start; margin-top: 20px; }
+  .ban-file { border: 1px solid var(--outline-variant); border-radius: var(--radius); overflow: hidden; }
+  .ban-file h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 14px;
+    font-size: 14px; background: linear-gradient(105deg, var(--negative-dim), var(--layer-2)); }
+  .ban-file .avatar { width: 26px; height: 26px; border-radius: 50%; }
+  .ban-stamp { margin-left: auto; transform: rotate(-5deg); color: var(--negative); border: 2px solid currentColor;
+    padding: 1px 4px; border-radius: 3px; font: 700 10px/1.2 monospace; letter-spacing: .08em; text-transform: uppercase; }
+  .ban-file ul { list-style: none; padding: 0; margin: 0; }
+  .ban-file li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--outline-variant); }
+  .ban-file li img { width: 36px; height: 36px; border-radius: 6px; filter: grayscale(.75); }
+  .ban-file small { display: block; font-size: 12px; color: var(--text-secondary); }
+  .ban-record { margin-left: auto; text-align: right; white-space: nowrap; }
+  .ban-record b { color: var(--negative); }
   .pf-sec th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
   .pf-sec th.sortable:hover { color: var(--text-primary); }
   .pf-sec th.sorted { color: var(--accent); }
@@ -1972,7 +1987,7 @@ const gamesControl = sfx => `<div class="mfloor">
 // tabs inside the comps card; as page-level features they get the full
 // width, survive role locks, and stop crowding the comps tab strip.
 const PAGE_TITLE = { profiles: "Player profiles", history: "Match history",
-  board: "Leaderboard" };
+  board: "Leaderboard", bans: "Wall of Shame" };
 let page = "builder";
 
 const pageNav = () => `<nav class="tabs page-tabs">
@@ -1980,6 +1995,7 @@ const pageNav = () => `<nav class="tabs page-tabs">
     <button data-page="profiles" class="${page === "profiles" ? "active" : ""}" title="Pseudo op.gg: per-player profiles — ranks, roles, champion stats, duos, recent games">Profiles</button>
     <button data-page="history" class="${page === "history" ? "active" : ""}" title="Every game where one whole team was our five registered accounts — the group's shared match history, with full scoreboards">Match history</button>
     <button data-page="board" class="${page === "board" ? "active" : ""}" title="The squad ranked by any metric — win rate, KDA, damage, kill participation, and more">Leaderboard</button>
+    <button data-page="bans" class="${page === "bans" ? "active" : ""}">Ban List</button>
   </nav>`;
 
 function wirePageNav() {
@@ -2018,6 +2034,7 @@ function render() {
     wirePageNav();
     if (page === "profiles") renderProfilePane();
     else if (page === "board") renderBoardPane();
+    else if (page === "bans") renderBanPane();
     else renderHistoryPane();
     return;
   }
@@ -3504,6 +3521,56 @@ function profileHTML(cids) {
       <span class="pmeter"><div style="width:${ccAvg * 100}%"></div></span>
       <span class="pstatus ${cc.cls}">${cc.label}</span>
     </div>`;
+}
+
+// --- ban list -------------------------------------------------------------
+let banByRole = false;
+
+function banEntries(player, byRole) {
+  const entries = [];
+  for (const champ of player.champions) {
+    const roles = byRole ? ROLES : [null];
+    for (const role of roles) {
+      const record = role ? champ.roles?.[role] : champ;
+      if (record && record.games >= 5 && record.wins * 10 < record.games * 3) {
+        entries.push({ championId: champ.championId, role, games: record.games, wins: record.wins });
+      }
+    }
+  }
+  return entries.sort((a, b) => a.wins / a.games - b.wins / b.games || b.games - a.games
+    || champName(a.championId).localeCompare(champName(b.championId)));
+}
+
+function renderBanPane() {
+  const files = D.players.map(player => {
+    const entries = banEntries(player, banByRole);
+    if (!entries.length) return "";
+    const rows = entries.map(({ championId, role, games, wins }) => {
+      const rate = pct(wins / games);
+      return `<li><img src="${champIcon(championId)}" alt="">
+        <div><strong>${esc(champName(championId))}</strong>${role ? `<small>${ROLE_LABEL[role]}</small>` : ""}</div>
+        <div class="ban-record"><b>${rate === "30.0%" ? "&lt;30.0%" : rate}</b>
+          <small>${wins}W · ${games - wins}L · ${games} games</small></div></li>`;
+    }).join("");
+    return `<section class="ban-file"><h3>${avatar(player.riotId)}${esc(player.riotId)}
+      <span class="ban-stamp" aria-hidden="true">Benched</span></h3><ul>${rows}</ul></section>`;
+  }).join("");
+
+  $("#ranked").innerHTML = `<div class="ban-toolbar">
+    <p>Under <b>30%</b> wins over <b>5+ games</b> ${banByRole ? "in the same role" : "across all roles"}
+      · ${flexOnly ? "Flex only" : "All tracked queues"}</p>
+    <div class="tabs" role="group" aria-label="Champion records by role">
+      <button type="button" data-ban-mode="all" aria-pressed="${!banByRole}" class="${banByRole ? "" : "active"}">All roles</button>
+      <button type="button" data-ban-mode="role" aria-pressed="${banByRole}" class="${banByRole ? "active" : ""}">By role</button>
+    </div></div>
+    ${files ? `<div class="ban-files">${files}</div>` : '<p class="hint">No picks on the wall. The squad is off the hook.</p>'}`;
+  document.querySelectorAll("[data-ban-mode]").forEach(button => button.addEventListener("click", () => {
+    const byRole = button.dataset.banMode === "role";
+    if (byRole === banByRole) return;
+    banByRole = byRole;
+    renderBanPane();
+    $(`[data-ban-mode="${button.dataset.banMode}"]`).focus();
+  }));
 }
 
 // --- profiles (pseudo op.gg) ----------------------------------------------

@@ -149,6 +149,28 @@ test('results and sortable table headers expose native keyboard buttons', () => 
   assert.match(elements.get('#ranked').innerHTML, /<button[^>]+aria-label="Open /);
 });
 
+test('ban list applies the exact cutoffs per player and independently per role', () => {
+  const { ctx, elements } = context();
+  run(ctx, `D.players = [
+    {riotId: 'One', champions: [
+      {championId: 1, games: 5, wins: 1, roles: {TOP: {games: 4, wins: 0}, MIDDLE: {games: 1, wins: 1}}},
+      {championId: 2, games: 10, wins: 3, roles: {TOP: {games: 5, wins: 1}, JUNGLE: {games: 5, wins: 2}}},
+      {championId: 3, games: 4, wins: 0}
+    ]},
+    {riotId: 'Two', champions: [{championId: 1, games: 10, wins: 3}]}
+  ]; renderBanPane();`);
+  const pane = elements.get('#ranked');
+  assert.match(pane.innerHTML, /Annie/);
+  assert.match(pane.innerHTML, /1W · 4L · 5 games/);
+  assert.doesNotMatch(pane.innerHTML, /Two|Olaf|Galio/);
+  run(ctx, 'banByRole = true; renderBanPane()');
+  assert.match(pane.innerHTML, /Olaf/);
+  assert.match(pane.innerHTML, /<small>Top<\/small>/);
+  assert.doesNotMatch(pane.innerHTML, /Two|Annie|Jungle|Galio/);
+  run(ctx, 'D.players = []; renderBanPane()');
+  assert.match(pane.innerHTML, /No picks on the wall/);
+});
+
 test('history scoreboards expand and collapse with Enter and Space', () => {
   const { ctx, elements } = context();
   const handlers = {};
