@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
-from history_policy import match_exclusion
+from history_policy import HISTORY_POLICY, SEASON_START, SEASON_START_MS, match_exclusion
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
@@ -145,7 +145,7 @@ def ddragon_champions():
     url = f"https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/champion.json"
     with urllib.request.urlopen(url) as r:
         raw = json.load(r)["data"]
-    return version, {int(c["key"]): {"slug": c["id"], "name": c["name"]} for c in raw.values()}
+    return version, {int(c["key"]): {"slug": c["id"], "name": c["name"], "tags": c["tags"]} for c in raw.values()}
 
 
 # --- rank ------------------------------------------------------------------
@@ -175,7 +175,7 @@ def league_entries(riot: "Riot", puuid: str):
     return out
 
 
-def rank_label(ranks, queue_pref=("420", "440")):
+def rank_label(ranks, queue_pref=("440",)):
     for q in queue_pref:
         r = ranks.get(q)
         if r and r.get("tier"):
@@ -194,7 +194,7 @@ def rank_score(r):
     return t * 4 + d
 
 
-def group_tier(players, queue_pref=("420", "440")):
+def group_tier(players, queue_pref=("440",)):
     """Median tier of the ranked members — the ladder slice to read meta from."""
     scores = []
     for p in players:
@@ -218,8 +218,7 @@ def main():
     MATCH_CACHE.mkdir(exist_ok=True)
 
     riot = Riot(cfg["api_key"], cfg["platform"], cfg.get("requests_per_second", 0))
-    max_age_days = cfg.get("max_match_age_days", 365)
-    window_start = int(time.time() - max_age_days * 86400) if max_age_days else 0
+    window_start = SEASON_START_MS // 1000
     print("Fetching Data Dragon champion list...")
     dd_version, champs = ddragon_champions()
 
@@ -251,8 +250,8 @@ def main():
         ranks = league_entries(riot, puuid)
         print(f"  match ids...")
         ids = riot.match_ids(puuid, cfg.get("matches_per_player", 1000),
-                             cfg.get("queue"), window_start)
-        print(f"    {len(ids)} in the last {max_age_days}d"
+                             440, window_start)
+        print(f"    {len(ids)} ranked flex games this season"
               f"{' — ' + rank_label(ranks) if ranks else ' — unranked'}")
         all_match_ids.update(ids)
         players.append({
@@ -334,7 +333,6 @@ def main():
 
     # Only count matches newer than this — old games say little about current
     # form (the raw match stays cached either way).
-    max_age_days = cfg.get("max_match_age_days", 365)
     now_ms = time.time() * 1000
     matches = [m for m in matches if match_exclusion(m, cfg, now_ms) is None]
     for m in matches:
@@ -438,7 +436,7 @@ def main():
 
     out = {
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
-        "history": {"windowDays": max_age_days, "queue": cfg.get("queue"),
+        "history": {"policy": HISTORY_POLICY, "cutoff": SEASON_START, "queue": 440,
                     "complete": False, "status": "local-fetch-limited",
                     "matches": len(matches)},
         "ddragonVersion": dd_version,

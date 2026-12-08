@@ -13,7 +13,7 @@ import glob
 import json
 import pathlib
 import time
-from history_policy import match_exclusion
+from history_policy import HISTORY_POLICY, match_exclusion
 
 ROOT = pathlib.Path(__file__).parent
 
@@ -75,7 +75,7 @@ def main():
         for cid, p in profiles.items():
             p[pct_key] = round(ranks.get(cid, 0.5), 3)
 
-    out = {"matchCount": accepted, "champions": {str(k): v for k, v in profiles.items()}}
+    out = {"policy": HISTORY_POLICY, "matchCount": accepted, "champions": {str(k): v for k, v in profiles.items()}}
     (ROOT / "data" / "profiles.json").write_text(json.dumps(out))
     print(f"Wrote data/profiles.json — {len(profiles)} champions from {accepted} matches.")
 

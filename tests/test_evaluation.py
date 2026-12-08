@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("evaluate_predictions", ROOT / "scripts/evaluate_predictions.py")
 evaluator = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(evaluator)
-PLAYERS = json.loads((ROOT / "data/players.json").read_text())
+PLAYERS = json.loads((ROOT / "tests/fixtures/historical-players.json").read_text())
 META = json.loads((ROOT / "data/meta.json").read_text())
 POSITION = {"TOP": "TOP", "JUNGLE": "JUNGLE", "MIDDLE": "MID", "BOTTOM": "ADC", "UTILITY": "SUPPORT"}
 

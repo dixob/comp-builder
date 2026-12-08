@@ -5,7 +5,7 @@ export function createScorer(players, meta, draft, options = {}) {
 // The website's preference reads use default values here; no browser is needed.
 const localStorage = {getItem: key => key === "strictRole" && options.strictRole ? "1" : null, removeItem() {}};
 const uniqueExclude = new Set();
-const flexOnly = options.flexOnly === true;
+const flexOnly = true;
 const ROLES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 const ROLE_LABEL = { TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "Bot", UTILITY: "Support" };
 

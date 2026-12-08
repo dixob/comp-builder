@@ -11,6 +11,8 @@ const script = html.match(/<script>\s*"use strict";([\s\S]*?)<\/script>/)[1];
 const source = '"use strict";' + script.slice(0, script.lastIndexOf('(async () => {'));
 const recorded = Object.fromEntries(['players', 'meta', 'profiles'].map(name =>
   [name, JSON.parse(fs.readFileSync(new URL(`data/${name}.json`, root), 'utf8'))]));
+// Simulate independently regenerated combat profiles on the same policy.
+recorded.profiles.policy = recorded.players.history.policy;
 const response = data => new Response(JSON.stringify(data));
 const stalled = signal => new Promise((_resolve, reject) => {
   const abort = () => reject(new DOMException('Aborted', 'AbortError'));
@@ -105,4 +107,12 @@ test('a stalled automatic refresh releases its button and busy state', async () 
   assert.equal(h.button.disabled, false);
   assert.equal(h.classes.has('busy'), false);
   assert.equal(h.timers.size, 0);
+});
+
+test('legacy mixed-season aggregates cannot supply player records', async () => {
+  const legacy = structuredClone(recorded);
+  delete legacy.players.history.policy;
+  const h = harness(async url => response(url.endsWith('/data') ? legacy : legacy.players));
+  assert.equal(await h.run('loadLive()'), null);
+  assert.equal(await h.run('loadStatic()'), null);
 });

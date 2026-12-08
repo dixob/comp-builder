@@ -28,7 +28,7 @@ export function createScorer(players, meta, draft, options = {{}}) {{
 // The website's preference reads use default values here; no browser is needed.
 const localStorage = {{getItem: key => key === "strictRole" && options.strictRole ? "1" : null, removeItem() {{}}}};
 const uniqueExclude = new Set();
-const flexOnly = options.flexOnly === true;
+const flexOnly = true;
 {source}
 D=players; META=meta; draftMode=true;
 liveBans=new Set(draft.bans||[]); liveEnemy=new Set(draft.enemy||[]); liveOurs=draft.ours||[];

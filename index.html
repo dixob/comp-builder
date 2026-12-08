@@ -1123,7 +1123,6 @@
     </div>
     <div class="patchbar" id="sub"><span class="chip">Loading account data…</span></div>
     <button id="refreshBtn" class="btn" hidden title="Pull the group's newest games"><span class="spin">⟳</span> Refresh</button>
-    <button id="flexToggle" class="btn toggle" hidden title="Score and display using flex-queue games only">Flex only</button>
     <button id="roleToggle" class="btn toggle" title="Emphasize games in the assigned role; off-role champion games still contribute at reduced weight">Role WR</button>
   <button id="draftToggle" class="btn toggle" title="Draft assist: bans and enemy picks filter the board (auto-synced when lcu_bridge.py runs)">Draft</button>
     <button id="themeToggle" class="btn toggle" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">◐</button>
@@ -2103,9 +2102,6 @@ function render() {
         </div>
         <div class="roles" id="slots"></div>
         <div class="mirror-bar">
-          <button class="btn toggle ${flexOnly ? "active" : ""}" id="flexToggle2"
-            ${RAW && RAW.players.players.some(p => p.champions.some(c => c.q)) ? "" : "hidden"}
-            title="Score and display using flex-queue games only">Flex only</button>
           <button class="btn toggle ${strictRole ? "active" : ""}" id="roleToggle2"
             title="Emphasize games in the assigned role; off-role champion games still contribute at reduced weight">Role WR</button>
           ${masteryControl("2")}
@@ -2193,7 +2189,6 @@ function render() {
   document.querySelectorAll("#xgSlider, #xgSlider2").forEach(el =>
     el.addEventListener("input", e => setGamesRange(Math.min(minGames, +e.target.value), +e.target.value)));
   // mirrors delegate to the canonical header toggles
-  $("#flexToggle2").addEventListener("click", () => $("#flexToggle").click());
   $("#roleToggle2").addEventListener("click", () => $("#roleToggle").click());
   $("#opt").addEventListener("click", runOptimize);
   $("#optFull").addEventListener("click", runOptimize);
@@ -3532,8 +3527,13 @@ function banEntries(player, byRole) {
     const roles = byRole ? ROLES : [null];
     for (const role of roles) {
       const record = role ? champ.roles?.[role] : champ;
-      if (record && record.games >= 5 && record.wins * 10 < record.games * 3) {
-        entries.push({ championId: champ.championId, role, games: record.games, wins: record.wins });
+      if (!record || record.games < 5) continue;
+      const tags = D.champions[champ.championId]?.tags;
+      const damageEligible = tags?.length && !tags.includes("Tank") && !tags.includes("Support") && role !== "UTILITY";
+      const dpm = record.dsecs > 0 ? 60 * record.dmg / record.dsecs : null;
+      const lowDamage = damageEligible && dpm !== null && dpm < 600;
+      if (lowDamage || record.wins * 10 < record.games * 3) {
+        entries.push({ championId: champ.championId, role, games: record.games, wins: record.wins, lowDpm: lowDamage ? dpm : null });
       }
     }
   }
@@ -3545,19 +3545,19 @@ function renderBanPane() {
   const files = D.players.map(player => {
     const entries = banEntries(player, banByRole);
     if (!entries.length) return "";
-    const rows = entries.map(({ championId, role, games, wins }) => {
+    const rows = entries.map(({ championId, role, games, wins, lowDpm }) => {
       const rate = pct(wins / games);
       return `<li><img src="${champIcon(championId)}" alt="">
         <div><strong>${esc(champName(championId))}</strong>${role ? `<small>${ROLE_LABEL[role]}</small>` : ""}</div>
-        <div class="ban-record"><b>${rate === "30.0%" ? "&lt;30.0%" : rate}</b>
-          <small>${wins}W · ${games - wins}L · ${games} games</small></div></li>`;
+        <div class="ban-record"><b>${wins * 10 < games * 3 && rate === "30.0%" ? "&lt;30.0%" : rate}</b>
+          ${lowDpm != null ? `<small>${Math.floor(lowDpm)} DPM</small>` : ""}<small>${wins}W · ${games - wins}L · ${games} games</small></div></li>`;
     }).join("");
     return `<section class="ban-file"><h3>${avatar(player.riotId)}${esc(player.riotId)}
       <span class="ban-stamp" aria-hidden="true">Benched</span></h3><ul>${rows}</ul></section>`;
   }).join("");
 
   $("#ranked").innerHTML = `<div class="ban-toolbar">
-    <p>Under <b>30%</b> wins over <b>5+ games</b> ${banByRole ? "in the same role" : "across all roles"}
+    <p>Under <b>30%</b> wins or under <b>600 DPM</b> on non-tank, non-support champions over <b>5+ games</b> ${banByRole ? "in the same role" : "across all roles"}
       · ${flexOnly ? "Flex only" : "All tracked queues"}</p>
     <div class="tabs" role="group" aria-label="Champion records by role">
       <button type="button" data-ban-mode="all" aria-pressed="${!banByRole}" class="${banByRole ? "" : "active"}">All roles</button>
@@ -3643,7 +3643,7 @@ function renderProfilePane() {
       const rec = seasonal || s;
       const tip = seasonal
         ? `Riot's current-season ${QUEUE_NAME[qid] || ""} record — the same numbers the client shows`
-        : `Record across the ${s.games} games tracked in the tool's 12-month window (no season rank entry for this queue)`;
+        : `Record across the ${s.games} games tracked in this ranked season (no season rank entry for this queue)`;
       return `<div class="pf-qrow" title="${tip}">
         <span class="qname">${QUEUE_NAME[qid] || "Queue " + qid}</span>
         <b>${pct(rec.wins / rec.games)}</b><div class="wr-bar"><div style="width:${rec.wins / rec.games * 100}%"></div></div>
@@ -3962,7 +3962,7 @@ function renderBoardPane() {
 
   const COLS = [
     ["player", "Player", "Click a row for the full profile"],
-    ["games", "Games", "Flex games in the 12-month window"],
+    ["games", "Games", "Flex games in this ranked season"],
     ["wr", "Win rate", "Across every tracked flex game"],
     ["kda", "KDA", "(kills + assists) / deaths, summed over every tracked flex game"],
     ["dpm", "DPM", "Damage to champions per minute, every tracked flex game"],
@@ -4373,9 +4373,7 @@ function initMascotChat() {
 const WORKER_URL = "https://comp-builder-api.robertsandbox.workers.dev";
 let liveMode = false;
 let RAW = null;         // last-loaded full payload {players, meta, profiles}
-let flexOnly = false;
-const hasQueueRecords = () => RAW.players.players.some(p => p.champions.some(c => c.q));
-
+const flexOnly = true;
 // Flex-only view: every champ record, role record, and synergy pair rebuilt
 // from the per-queue ("q") counters for flex (440) alone. Scoring code is
 // untouched — it just sees a smaller dataset.
@@ -4384,6 +4382,7 @@ function flexView(src) {
     ...src,
     players: src.players.map(p => ({
       ...p,
+      ranks: p.ranks?.["440"] ? {"440": p.ranks["440"]} : {},
       champions: p.champions.map(c => {
         const f = c.q && c.q["440"];
         return f && f.games ? { championId: c.championId, games: f.games, wins: f.wins,
@@ -4408,8 +4407,7 @@ function flexView(src) {
 }
 
 function applyCurrent() {
-  flexOnly = hasQueueRecords() && localStorage.getItem("flexOnly") !== "0";
-  applyData(flexOnly ? flexView(RAW.players) : RAW.players, RAW.meta, RAW.profiles);
+  applyData(flexView(RAW.players), RAW.meta, RAW.profiles);
 }
 
 const refreshedAt = iso => {
@@ -4470,7 +4468,7 @@ function renderChips() {
   if (META?.analyzedAt) chips.push(`meta analyzed <b>${refreshedAt(META.analyzedAt)}</b>`);
   if (flexOnly) chips.push(`<b>personal: flex only</b>`);
   if (strictRole) chips.push(`<b>role-weighted WRs</b>`);
-  chips.push(D.history ? (D.history.complete ? `history current · ${D.history.windowDays || "all"} days` : `history incomplete · ${D.history.status || "catching up"}`) : "history coverage unknown");
+  chips.push(D.history ? (D.history.complete ? `history current · 2026 ranked season` : `history incomplete · ${D.history.status || "catching up"}`) : "history coverage unknown");
   $("#sub").innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join("");
 }
 
@@ -4488,7 +4486,7 @@ async function loadLive() {
   try {
     const r = await requestJSON(WORKER_URL + "/data");
     const j = r.ok ? r.data : null;
-    return j && j.players ? j : null;
+    return j?.players?.history?.policy === "2026-ranked-flex-v1" ? j : null;
   } catch { return null; }
 }
 
@@ -4496,7 +4494,7 @@ async function loadStatic() {
   const get = f => requestJSON("data/" + f, { cache: "no-cache" }).then(r => r.ok ? r.data : null).catch(() => null);
   const [players, meta, profiles] = await Promise.all(
     [get("players.json"), get("meta.json"), get("profiles.json")]);
-  return players ? { players, meta, profiles } : null;
+  return players?.history?.policy === "2026-ranked-flex-v1" ? { players, meta, profiles: profiles?.policy === players.history.policy ? profiles : null } : null;
 }
 
 const REFRESH_LABEL = `<span class="spin">⟳</span> Refresh`;
@@ -4589,20 +4587,6 @@ function initThemeToggle() {
   });
 }
 
-function initFlexToggle() {
-  const t = $("#flexToggle");
-  // needs per-queue counters in the data — hide against a pre-split dataset
-  if (!hasQueueRecords()) return;
-  t.hidden = false;
-  t.classList.toggle("active", flexOnly);
-  t.addEventListener("click", () => {
-    flexOnly = !flexOnly;
-    localStorage.setItem("flexOnly", flexOnly ? "1" : "0");
-    t.classList.toggle("active", flexOnly);
-    applyCurrent();
-  });
-}
-
 (async () => {
   const live = await loadLive();
   liveMode = !!live;
@@ -4610,10 +4594,8 @@ function initFlexToggle() {
   if (!data) {
     $("#sub").innerHTML = "";
     $("#app").innerHTML = `<div class="card empty">
-      <p><b style="color:var(--text-primary)">No data yet.</b></p>
-      <p>1. Copy <code>config.example.json</code> → <code>config.json</code> and fill in your Riot API key + the 6 Riot IDs.</p>
-      <p>2. Run <code>python3 fetch_data.py</code></p>
-      <p>3. Reload this page.</p>
+      <p><b>Current-season ranked flex history is unavailable.</b></p>
+      <p>Try again after the live stats service refreshes or a current-season snapshot is published.</p>
     </div>`;
     return;
   }
@@ -4621,7 +4603,6 @@ function initFlexToggle() {
   applyCurrent();
   initThemeToggle();
   initMascotChat();
-  initFlexToggle();
   initRoleToggle();
   initDraftToggle();
   // A fearless session left on overnight is over, not resumable — its games

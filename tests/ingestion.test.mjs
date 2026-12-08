@@ -6,7 +6,7 @@ import {spawnSync} from 'node:child_process';
 // Recorded Riot/OP.GG evidence only. IDs and a compact match were extracted
 // from the existing cache; tests vary clocks/transport, not match outcomes.
 const root = new URL('../', import.meta.url);
-const players = JSON.parse(fs.readFileSync(new URL('data/players.json', root)));
+const players = JSON.parse(fs.readFileSync(new URL('tests/fixtures/historical-players.json', root)));
 const match = JSON.parse(fs.readFileSync(new URL('tests/fixtures/recorded-flex-match.json', root)));
 const ids = JSON.parse(fs.readFileSync(new URL('tests/fixtures/recorded-match-ids.json', root)));
 const source = fs.readFileSync(new URL('worker/src/index.js', root), 'utf8')
@@ -62,15 +62,18 @@ function completeDiscovery(state) {
   }
 }
 
-test('queue policy and rolling expiry rebuild from recorded events without changing source evidence', () => {
+test('season migration rebuilds once and excludes solo, old flex and remakes', () => {
   const state = seed();
-  assert.equal(matchExclusion(match, {queue:420,maxMatchAgeDays:0}), 'queue');
-  assert.equal(matchExclusion(match, {queue:'ranked',maxMatchAgeDays:0}), null);
-  assert(state.processed.includes(match.metadata.matchId));
-  const later = match.info.gameStartTimestamp + 366*86400000;
-  assert(expireHistory(state,later));
-  assert.equal(state.processed.length,0);
-  assert.equal(state.history.excluded[match.metadata.matchId],'expired');
+  for (const [id, patch] of Object.entries({solo:{queueId:420}, old:{gameStartTimestamp:1}, remake:{gameDuration:299}})) {
+    state.history.matches[id] = {...match, metadata:{matchId:id}, info:{...match.info,...patch}};
+  }
+  state.history.policy = 'old-policy';
+  assert(initializeHistory(state));
+  assert.deepEqual(state.processed,[match.metadata.matchId]);
+  assert.deepEqual(state.history.excluded,{solo:'queue',old:'expired',remake:'remake'});
+  assert.equal(initializeHistory(state),false);
+  delete state.history.matches[match.metadata.matchId];
+  rebuildHistory(state);
   assert(Object.values(state.players).every(p=>Object.keys(p.champs).length===0));
 });
 
@@ -288,6 +291,7 @@ test('draft session identity survives heartbeats and rotates after a closed lobb
 function backgroundFixture(t) {
  const h=evaluationFixture(t), isolated=harness(h.state);
  const data={players:structuredClone(players),meta:JSON.parse(fs.readFileSync(new URL('data/meta.json',root)))};
+ data.players.history.policy='2026-ranked-flex-v1';
  const now=Math.max(Date.parse(data.meta.fetchedAt),Date.parse(data.players.generatedAt),Date.now())+60000;
  t.mock.method(Date,'now',()=>now);
  h.kv.set('data',JSON.stringify(data));
@@ -309,7 +313,7 @@ test('complete bridge drafts collect server-computed predictions with zero websi
  assert.equal(record.automatic.computedAt,record.capturedAt);
  assert.match(record.automatic.scoringSourceSha,/^[0-9a-f]{64}$/);
  assert.equal(record.settings.capturePolicy,'server-standard-v1');
- assert.equal(record.settings.strictRole,false);assert.equal(record.settings.flexOnly,false);
+ assert.equal(record.settings.strictRole,false);assert.equal(record.settings.flexOnly,true);
  assert(record.settings.matchupTablesMissing.length>0);
  assert.equal(JSON.parse(h.draftStored.get('draft')).evaluation.status,'saved');
  const validation=spawnSync('python3',['-c','import json,sys; from scripts.evaluate_predictions import validate_record; validate_record(json.load(sys.stdin))'],{cwd:root,input:JSON.stringify(record),encoding:'utf8'});
