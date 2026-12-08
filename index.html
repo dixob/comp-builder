@@ -3520,6 +3520,7 @@ function profileHTML(cids) {
 
 // --- ban list -------------------------------------------------------------
 let banByRole = false;
+let banDpmEnabled = localStorage.getItem("banDpmEnabled") !== "0";
 
 // Opposing scoreboards provide a reference independent of the player's own record.
 function opponentRoleDpm(stacks) {
@@ -3563,26 +3564,37 @@ function banEntries(player, byRole, benchmarks) {
       const record = role ? champ.roles?.[role] : champ;
       if (!record || record.games < 5) continue;
       const lowWinRate = record.wins * 10 < record.games * 3;
-      const lowDamage = record.wins * 100 <= record.games * 55
+      const lowDamage = benchmarks && record.wins * 100 <= record.games * 55
         ? banDamage(champ, role, benchmarks) : null;
       if (lowWinRate || lowDamage) {
         entries.push({ championId: champ.championId, role, games: record.games, wins: record.wins, lowDamage });
       }
     }
   }
-  return entries.sort((a, b) => a.wins / a.games - b.wins / b.games || b.games - a.games
+  // This roster note applies to Yasuo across roles and survives filter changes.
+  if (player.riotId === "SmashBrother#NA1") {
+    let yasuo = entries.find(e => e.championId === 157 && !e.role);
+    if (!yasuo) {
+      const record = player.champions.find(c => c.championId === 157);
+      yasuo = { championId: 157, role: null, games: record?.games || 0, wins: record?.wins || 0 };
+      entries.push(yasuo);
+    }
+    yasuo.note = "23% ult rate on knock ups";
+  }
+  return entries.sort((a, b) => a.wins / (a.games || 1) - b.wins / (b.games || 1) || b.games - a.games
     || champName(a.championId).localeCompare(champName(b.championId)));
 }
 
 function renderBanPane() {
-  const benchmarks = opponentRoleDpm(D.stacks || []);
+  const benchmarks = banDpmEnabled ? opponentRoleDpm(D.stacks || []) : null;
   const files = D.players.map(player => {
     const entries = banEntries(player, banByRole, benchmarks);
     if (!entries.length) return "";
-    const rows = entries.map(({ championId, role, games, wins, lowDamage }) => {
-      const rate = pct(wins / games);
+    const rows = entries.map(({ championId, role, games, wins, lowDamage, note }) => {
+      const rate = games ? pct(wins / games) : "—";
       return `<li><img src="${champIcon(championId)}" alt="">
-        <div><strong>${esc(champName(championId))}</strong>${role ? `<small>${ROLE_LABEL[role]}</small>` : ""}</div>
+        <div><strong>${esc(champName(championId))}</strong>${role ? `<small>${ROLE_LABEL[role]}</small>` : banByRole ? "<small>All roles</small>" : ""}
+          ${note ? `<small>Team note · ${esc(note)}</small>` : ""}</div>
         <div class="ban-record"><b>${wins * 10 < games * 3 && rate === "30.0%" ? "&lt;30.0%" : rate}</b>
           ${lowDamage ? `<small>${Math.round(lowDamage.actual)} DPM · role average ${Math.round(lowDamage.average)}</small>` : ""}<small>${wins}W · ${games - wins}L · ${games} games</small></div></li>`;
     }).join("");
@@ -3591,14 +3603,21 @@ function renderBanPane() {
   }).join("");
 
   $("#ranked").innerHTML = `<div class="ban-toolbar">
-    <p>Ranked flex · <b>5+ games</b>. Under <b>30% wins</b> or under <b>70% of average DPM</b> for the champion and role. Above <b>55% wins</b> excuses low damage.
+    <p>Ranked flex · <b>5+ games</b>. Under <b>30% wins</b>${banDpmEnabled ? ` or under <b>70% of average DPM</b> for the champion and role. Above <b>55% wins</b> excuses low damage.
       Tank champions, support champions and support-role games are exempt from the damage rule. Averages use opponents in tracked five-stack games.
-      ${banByRole ? "" : "Across roles, averages are weighted by your time in each comparable role."}</p>
+      ${banByRole ? "" : "Across roles, averages are weighted by your time in each comparable role."}` : "."}</p>
+    <label><input id="banDpmToggle" type="checkbox" ${banDpmEnabled ? "checked" : ""}> Include low-DPM bans</label>
     <div class="tabs" role="group" aria-label="Champion records by role">
       <button type="button" data-ban-mode="all" aria-pressed="${!banByRole}" class="${banByRole ? "" : "active"}">All roles</button>
       <button type="button" data-ban-mode="role" aria-pressed="${banByRole}" class="${banByRole ? "active" : ""}">By role</button>
     </div></div>
     ${files ? `<div class="ban-files">${files}</div>` : '<p class="hint">No picks on the wall. The squad is off the hook.</p>'}`;
+  $("#banDpmToggle").addEventListener("change", event => {
+    banDpmEnabled = event.target.checked;
+    localStorage.setItem("banDpmEnabled", banDpmEnabled ? "1" : "0");
+    renderBanPane();
+    $("#banDpmToggle").focus();
+  });
   document.querySelectorAll("[data-ban-mode]").forEach(button => button.addEventListener("click", () => {
     const byRole = button.dataset.banMode === "role";
     if (byRole === banByRole) return;

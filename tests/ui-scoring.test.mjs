@@ -586,3 +586,19 @@ test('Ban List applies independent WR and role-relative damage rules', () => {
     assert.equal(run(c, "check(5,0).length"), 1);
   }
 });
+
+test('turning DPM bans off retains win-rate bans and the roster note', () => {
+  const c = context();
+  run(c, `const testPlayer = {riotId:"SmashBrother#NA1", champions:[
+    {championId:21,games:10,wins:4,roles:{BOTTOM:{games:10,dmg:20,dsecs:600}}},
+    {championId:157,games:10,wins:1,roles:{MIDDLE:{games:10,wins:1}}}
+  ]};
+  D.champions[21].tags=["Marksman"];
+  const averages=new Map([["21|BOTTOM",500]]);`);
+  assert.equal(run(c, 'banEntries(testPlayer,false,averages).length'), 2);
+  assert.equal(run(c, 'banEntries(testPlayer,false,null).length'), 1);
+  for (const byRole of [true,false])
+    assert.equal(run(c, `banEntries(testPlayer,${byRole},null).filter(e=>e.note==="23% ult rate on knock ups").length`), 1);
+  assert.equal(run(c, 'banEntries({...testPlayer,riotId:"Other"},false,null)[0].note'), undefined);
+  assert.equal(run(c, 'banEntries({...testPlayer,champions:[]},false,null)[0].championId'), 157);
+});
