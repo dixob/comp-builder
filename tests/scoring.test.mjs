@@ -9,7 +9,7 @@ const root = new URL('../', import.meta.url);
 const html = fs.readFileSync(new URL('index.html', root), 'utf8');
 const script = html.match(/<script>\s*"use strict";([\s\S]*?)<\/script>/)[1];
 const source = '"use strict";' + script.slice(0, script.lastIndexOf('(async () => {'));
-const players = JSON.parse(fs.readFileSync(new URL('data/players.json', root), 'utf8'));
+const players = JSON.parse(fs.readFileSync(new URL('tests/fixtures/historical-players.json', root), 'utf8'));
 const meta = JSON.parse(fs.readFileSync(new URL('data/meta.json', root), 'utf8'));
 const run = (ctx, code) => vm.runInContext(code, ctx);
 

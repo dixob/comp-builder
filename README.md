@@ -99,7 +99,7 @@ With the **League bridge running**, complete live drafts automatically save
 pregame scores to Cloudflare for evaluation, even when the website is closed.
 The worker calculates scores from actual client picks and its published player
 snapshot using the same scoring source as the website. Background collection
-uses fixed defaults (all ranked history, standard role weighting), independent
+uses fixed defaults (current-season ranked flex history, standard role weighting), independent
 of browser preferences. There are no recording buttons or browser uploads.
 The worker collects matching Riot results afterward. Games without a pregame
 capture are not reconstructed after the fact.
@@ -124,16 +124,20 @@ it. Do not update the KV `state` key directly after this migration.
 
 Refresh persists pending IDs and per-player discovery progress. It retrieves
 pages across the configured window, resumes after failures, and reports when
-more work remains. Legacy aggregates stay visibly incomplete while raw match
+more work remains. Only verified season records appear while raw match
 records are reconstructed; a missing Riot response is not silently treated as
 a completed migration.
 
 New local seeds include compact match records and the queue/window policy.
-Local fetching, seed rebuilding and combat profiles apply the same policy:
-`queue: "ranked"` means Solo/Duo and Flex (420/440), and
-`max_match_age_days: 365` is a rolling year (`0` disables the age cutoff).
-Historical records outside that policy are excluded from scores, not erased
-from the local raw cache. Rebuild seeds with `python3 build_seed.py`; the large
+Local fetching, seed rebuilding and combat profiles use NA ranked flex (440)
+from the 2026 ranked reset on January 8 at noon Pacific. Matches shorter than
+five minutes are excluded. The Worker
+recounts stored events on migration. Update the season cutoff and policy ID in
+the Worker, Python history policy and frontend when Riot opens the next ranked year.
+The checked-in fallback contains 375 qualifying five-stack scoreboards. Its
+coverage is labeled incomplete. A normal local fetch regenerates the fallback
+from eligible matches across all party sizes.
+Rebuild seeds with `python3 build_seed.py`; the large
 `worker/seed_state.json` artifact is gitignored.
 
 The worker's new Durable Object migration must be deployed together with its

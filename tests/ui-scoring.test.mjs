@@ -8,7 +8,7 @@ const root=new URL('../',import.meta.url);
 const html=fs.readFileSync(new URL('index.html',root),'utf8');
 const script=html.match(/<script>\s*"use strict";([\s\S]*?)<\/script>/)[1];
 const source='"use strict";'+script.slice(0,script.lastIndexOf('(async () => {'));
-const players=JSON.parse(fs.readFileSync(new URL('data/players.json',root),'utf8'));
+const players=JSON.parse(fs.readFileSync(new URL('tests/fixtures/historical-players.json',root),'utf8'));
 const meta=JSON.parse(fs.readFileSync(new URL('data/meta.json',root),'utf8'));
 const run=(ctx,code)=>vm.runInContext(code,ctx);
 function context(code=source){
@@ -546,7 +546,7 @@ test('worker and browser produce identical scores, components and evidence for b
   for(const field of ['scores','components','legacyPairAdjustments','evidence','comp','candidates','gradeComparison','meta'])
    assert.deepEqual(JSON.parse(JSON.stringify(actual[field])),expected[field],field);
   assert.equal(actual.settings.capturePolicy,'server-standard-v1');
-  assert.equal(actual.settings.flexOnly,false);
+  assert.equal(actual.settings.flexOnly,true);
  }
 });
 
@@ -554,4 +554,22 @@ test('deployment fails if generated worker scoring differs from website source',
  const result=spawnSync('python3',['scripts/build_worker_scoring.py','--check'],{cwd:root,encoding:'utf8'});
  assert.equal(result.status,0,result.stdout+result.stderr);
  assert(!html.includes("WORKER_URL+'/evaluation'"),'The browser must not upload predictions');
+});
+
+test('ban list uses measured DPM below 600 and preserves the five-game win-rate rule', () => {
+  const c = context();
+  const entries = (tags, dmg, changes = {}, byRole = false) => {
+    c.tags = tags;
+    c.record = { games: 5, wins: 4, dmg, dsecs: 600, ...changes };
+    return run(c, `D.champions[21].tags = tags;
+      banEntries({champions:[{championId:21,...record,roles:{UTILITY:record}}]},${byRole})`);
+  };
+  assert.equal(entries(['Marksman'], 5999)[0].lowDpm, 599.9);
+  assert.equal(entries(['Marksman'], 6000).length, 0);
+  for (const tags of [['Tank'], ['Mage','Support'], []])
+    assert.equal(entries(tags, 0).length, 0);
+  assert.equal(entries(['Tank'], 0, {wins:1}).length, 1);
+  assert.equal(entries(['Mage'], 0, {dsecs:0}).length, 0);
+  assert.equal(entries(['Mage'], 0, {games:4}).length, 0);
+  assert.equal(entries(['Mage'], 0, {}, true).length, 0);
 });

@@ -39,7 +39,6 @@ def main():
     cfg = json.loads((ROOT / "config.json").read_text())
     # Only count matches newer than this — old games say little about current
     # form, and champ game counts should reflect roughly the current season.
-    max_age_days = cfg.get("max_match_age_days", 365)
     now_ms = time.time() * 1000
     src = json.loads((ROOT / "data" / "players.json").read_text())
     meta_path = ROOT / "data" / "meta.json"
@@ -209,8 +208,7 @@ def main():
         "config": {
             "platform": cfg["platform"],
             "metaTier": (cfg.get("meta_tier") or "emerald_plus").lower(),
-            "queue": cfg.get("queue"),
-            "maxMatchAgeDays": max_age_days,
+            "queue": 440,
             "riotIds": [{"riotId": p["riotId"], "puuid": p["puuid"],
                          "puuids": p.get("puuidHistory", [p["puuid"]])}
                         for p in src["players"]],

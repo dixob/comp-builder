@@ -244,7 +244,7 @@ function deriveData(state) {
       riotId, puuid, puuidHistory: puuids || [puuid],
       profileIconId: pl.profileIconId,
       mastery: pl.mastery,
-      ranks: pl.ranks || null,  // refreshed separately from match ingestion
+      ranks: pl.ranks?.[440] ? {440: pl.ranks[440]} : {},  // refreshed separately from match ingestion
       champions: Object.entries(pl.champs)
         .map(([cid, s]) => ({ championId: +cid, games: s.games, wins: s.wins,
           cs: s.cs || 0, secs: s.secs || 0, k: s.k || 0, d: s.d || 0,
@@ -299,17 +299,16 @@ function compactMatch(m) {
       MATCH_FIELDS.filter(k => p[k] !== undefined).map(k => [k, p[k]]))),
   } };
 }
-function historyCutoff(config, now = Date.now()) {
-  const days = config.maxMatchAgeDays ?? 365;
-  return days > 0 ? now - days * 86400000 : 0;
-}
-function matchExclusion(m, config, now = Date.now()) {
+// NA ranked reset in Riot patch 26.1 (noon Pacific). Mirrors history_policy.py.
+const SEASON_START = Date.parse('2026-01-08T20:00:00Z');
+const HISTORY_POLICY = '2026-ranked-flex-v1';
+function matchExclusion(m) {
   const ts = m.info?.gameStartTimestamp || m.info?.gameCreation || 0;
-  if (!ts || !m.info?.participants?.length) return 'invalid';
-  if (ts < historyCutoff(config, now)) return 'expired';
-  const queue = config.queue;
-  if (queue === 'ranked' && ![420, 440].includes(m.info.queueId)) return 'queue';
-  if (queue && queue !== 'ranked' && Number(queue) !== m.info.queueId) return 'queue';
+  if (!ts || !m.info?.participants?.length || !m.metadata?.matchId) return 'invalid';
+  if (m.info.queueId !== 440) return 'queue';
+  if (ts < SEASON_START) return 'expired';
+  if (!(m.info.gameDuration > 0)) return 'invalid';
+  if (m.info.gameDuration < 300) return 'remake';
   return null;
 }
 function initializeHistory(state) {
@@ -320,9 +319,9 @@ function initializeHistory(state) {
   const h = state.history;
   h.matches ||= {}; h.excluded ||= {}; h.unavailable ||= {};
   h.legacyRemaining ||= [];
-  const policy = JSON.stringify([state.config.queue ?? null, state.config.maxMatchAgeDays ?? 365]);
-  const changedPolicy = h.policy && h.policy !== policy;
-  h.policy = policy;
+  const changedPolicy = h.policy !== HISTORY_POLICY;
+  h.policy = HISTORY_POLICY;
+  state.config.queue = 440;
   state.ingest ||= { pending: [...h.legacyRemaining], discovery: {}, profilePending: [] };
   state.ingest.profilePending ||= [];
   state.ingest.matchRetries ||= {}; state.ingest.profileRetries ||= {};
@@ -331,10 +330,11 @@ function initializeHistory(state) {
     // ones immediately rebuild the retained log under the new rule.
     h.excluded = {};
     state.ingest.discovery = {};
-    if (h.complete) rebuildHistory(state);
+    rebuildHistory(state);
   }
   for (const { riotId } of state.config.riotIds)
     state.ingest.discovery[riotId] ||= { coveredThrough: null, lastFullScan: null, scan: null };
+  return changedPolicy;
 }
 function rebuildHistory(state, now = Date.now()) {
   for (const p of Object.values(state.players)) {
@@ -360,7 +360,7 @@ function expireHistory(state, now = Date.now()) {
   return true;
 }
 function historyStatus(state) {
-  if (!state.history || !state.ingest) return { complete: false, status: 'legacy', windowDays: state.config.maxMatchAgeDays ?? 365 };
+  if (!state.history || !state.ingest) return { complete: false, status: 'legacy', policy: HISTORY_POLICY, queue: 440 };
   const h = state.history, i = state.ingest;
   const discoveries = Object.values(i.discovery);
   const discoveryComplete = discoveries.length === state.config.riotIds.length
@@ -370,8 +370,8 @@ function historyStatus(state) {
   const unavailable = Object.keys(h.unavailable).length;
   const complete = h.complete && discoveryComplete && pending === 0 && unavailable === 0;
   return { complete, status: unavailable ? 'unavailable' : !h.complete ? 'rehydrating'
-    : complete ? 'current' : 'catching-up', windowDays: state.config.maxMatchAgeDays ?? 365,
-    cutoff: new Date(historyCutoff(state.config)).toISOString(), pending, unavailable,
+    : complete ? 'current' : 'catching-up', policy: HISTORY_POLICY, queue: 440,
+    cutoff: new Date(SEASON_START).toISOString(), pending, unavailable,
     discoveryComplete, coveredThrough: discoveryComplete
       ? new Date(Math.min(...discoveries.map(d => d.coveredThrough)) * 1000).toISOString() : null,
     lastAttempt: i.lastAttempt || null, error: i.error || discoveries.find(d => d.error)?.error
@@ -410,8 +410,7 @@ async function refresh(env) {
     await saveState(env, state);
     return json({ added: 0, remaining: 0, debounced: true, history: status, lastRefresh: state.lastRefresh });
   }
-  const { platform, queue } = state.config, region = REGION_OF[platform];
-  const queueQuery = queue === 'ranked' ? '&type=ranked' : queue ? `&queue=${queue}` : '';
+  const region = REGION_OF[state.config.platform];
   i.lastAttempt = new Date(now).toISOString(); i.error = null; i.retryAt = 0;
   let added = 0, fetched = 0;
   try {
@@ -431,7 +430,7 @@ async function refresh(env) {
       if (!d.scan) {
         const full = !d.lastFullScan || now - d.lastFullScan > 7 * 86400000;
         d.scan = { start: 0, end: Math.floor(now / 1000), full,
-          since: Math.max(Math.floor(historyCutoff(state.config, now) / 1000),
+          since: Math.max(Math.floor(SEASON_START / 1000),
             full ? 0 : (d.coveredThrough || 0) - 86400) };
       }
       const s = d.scan;
@@ -439,7 +438,7 @@ async function refresh(env) {
       let ids;
       try {
         ids = await ingestRiot(env, region,
-          `/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${s.start}&count=100&startTime=${s.since}&endTime=${s.end}${queueQuery}`);
+          `/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${s.start}&count=100&startTime=${s.since}&endTime=${s.end}&queue=440`);
         d.error = null; d.retryAt = 0;
       } catch (e) {
         d.error = `History discovery for ${riotId}: ${e.message}`;
@@ -609,7 +608,7 @@ export class DraftHub {
         key=captureKey(draft);
         if (!key || (draft.evaluation?.key===key && draft.evaluation.status==='saved')) return;
         const data=await this.env.KV.get('data','json');
-        if (!data?.players?.players?.length) throw new Error('Player data is not available yet');
+        if (data?.players?.history?.policy !== HISTORY_POLICY || !data.players.players.length) throw new Error('Player data is not available yet');
         let scorer;
         try {scorer=createScorer(data.players,data.meta,draft);}
         catch (e) {await this.captureStatus(key,'skipped',e.message);return;}
@@ -833,7 +832,7 @@ function buildChatDigest(data) {
   out.push("", "ROSTER (season W-L; champs: games, WR, KDA, roles):");
   for (const p of P.players) {
     const ranks = p.ranks || {};
-    const rank = ["420", "440"].map(q => {
+    const rank = ["440"].map(q => {
       const r = ranks[q];
       return r ? `${q === "420" ? "solo" : "flex"} ${r.tier} ${r.division} ${r.wins}W-${r.losses}L` : null;
     }).filter(Boolean).join(", ") || "unranked";
@@ -908,12 +907,12 @@ async function chat(env, req) {
       || m.content.length > CHAT_MAX_MSG_CHARS)
       return json({ error: "bad message" }, 400);
 
-  let digest = await env.KV.get("chatdigest");
+  let digest = await env.KV.get("chatdigest:" + HISTORY_POLICY);
   if (!digest) {
     const data = await env.KV.get("data", "json");
-    if (!data) return json({ error: "not seeded" }, 503);
+    if (data?.players?.history?.policy !== HISTORY_POLICY) return json({ error: "Season records pending" }, 503);
     digest = buildChatDigest(data);
-    await env.KV.put("chatdigest", digest, { expirationTtl: DIGEST_TTL });
+    await env.KV.put("chatdigest:" + HISTORY_POLICY, digest, { expirationTtl: DIGEST_TTL });
   }
 
   // Workers AI streams SSE bytes (`data: {"response":"..."}` lines) — pass
@@ -960,12 +959,12 @@ async function refreshMeta(env) {
   const vr = await fetch("https://ddragon.leagueoflegends.com/api/versions.json");
   if (vr.ok) {
     const version = (await vr.json())[0];
-    if (version !== state.ddragonVersion) {
+    if (version !== state.ddragonVersion || Object.values(state.championNames).some(c => !c.tags)) {
       const cr = await fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion.json`);
       if (cr.ok) {
         const raw = (await cr.json()).data;
         state.championNames = Object.fromEntries(
-          Object.values(raw).map(c => [c.key, { slug: c.id, name: c.name }]));
+          Object.values(raw).map(c => [c.key, { slug: c.id, name: c.name, tags: c.tags }]));
         state.ddragonVersion = version;
       }
     }
@@ -1162,7 +1161,7 @@ export class StateHub {
       await this.writeSnapshot(legacy, 'backup:import');
     state = structuredClone(legacy);
     initializeHistory(state);
-    await this.writeSnapshot(state);
+    await this.commit(state);
     return state;
   }
   async commit(state) {
@@ -1210,7 +1209,7 @@ export class StateHub {
           return json({ ok: true, matches: next.processed.length, history: historyStatus(next) });
         }
         if (!state) return json({ error: 'not seeded — POST /seed first' }, 503);
-        initializeHistory(state);
+        if (initializeHistory(state)) await this.commit(state);
         if (path === '/__evaluation' && req.method==='POST') {
           const payload=await req.json();
           return this.collectEvaluation(new Request('https://state.internal/evaluation',{

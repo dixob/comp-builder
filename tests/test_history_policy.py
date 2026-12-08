@@ -2,7 +2,7 @@ import copy
 import json
 from pathlib import Path
 import unittest
-from history_policy import compact_match, match_exclusion
+from history_policy import SEASON_START_MS, compact_match, match_exclusion
 
 MATCH = json.loads((Path(__file__).parent / 'fixtures/recorded-flex-match.json').read_text())
 START = MATCH['info']['gameStartTimestamp']
@@ -10,16 +10,16 @@ DAY = 86400000
 
 
 class HistoryPolicyTests(unittest.TestCase):
-    def test_ranked_and_specific_queue(self):
-        self.assertIsNone(match_exclusion(MATCH, {'queue': 'ranked'}, START + DAY))
-        self.assertIsNone(match_exclusion(MATCH, {'queue': 440}, START + DAY))
-        self.assertEqual(match_exclusion(MATCH, {'queue': 420}, START + DAY), 'queue')
-
-    def test_window_uses_match_time_not_fetch_time(self):
-        self.assertIsNone(match_exclusion(MATCH, {'queue': 'ranked', 'max_match_age_days': 365}, START + 365 * DAY))
-        self.assertEqual(match_exclusion(MATCH, {'queue': 'ranked', 'max_match_age_days': 365}, START + 365 * DAY + 1), 'expired')
-        self.assertIsNone(match_exclusion(MATCH, {'max_match_age_days': 0}, START + 1000 * DAY))
-        self.assertEqual(match_exclusion(MATCH, {'maxMatchAgeDays': 30}, START + 31 * DAY), 'expired')
+    def test_season_queue_and_remake_boundaries(self):
+        match = copy.deepcopy(MATCH)
+        info = match['info']
+        info.update(gameStartTimestamp=SEASON_START_MS, gameDuration=300)
+        self.assertIsNone(match_exclusion(match, {}))
+        for key, value, reason in [('queueId', 420, 'queue'),
+                                   ('gameDuration', 299, 'remake'),
+                                   ('gameStartTimestamp', SEASON_START_MS - 1, 'expired')]:
+            with self.subTest(key=key):
+                self.assertEqual(match_exclusion({**match, 'info': {**info, key: value}}, {}), reason)
 
     def test_incomplete_transport_is_not_a_game(self):
         incomplete = copy.deepcopy(MATCH)
