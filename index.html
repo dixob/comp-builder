@@ -4373,7 +4373,8 @@ function initMascotChat() {
 const WORKER_URL = "https://comp-builder-api.robertsandbox.workers.dev";
 let liveMode = false;
 let RAW = null;         // last-loaded full payload {players, meta, profiles}
-let flexOnly = localStorage.getItem("flexOnly") === "1";
+let flexOnly = false;
+const hasQueueRecords = () => RAW.players.players.some(p => p.champions.some(c => c.q));
 
 // Flex-only view: every champ record, role record, and synergy pair rebuilt
 // from the per-queue ("q") counters for flex (440) alone. Scoring code is
@@ -4407,6 +4408,7 @@ function flexView(src) {
 }
 
 function applyCurrent() {
+  flexOnly = hasQueueRecords() && localStorage.getItem("flexOnly") !== "0";
   applyData(flexOnly ? flexView(RAW.players) : RAW.players, RAW.meta, RAW.profiles);
 }
 
@@ -4590,7 +4592,7 @@ function initThemeToggle() {
 function initFlexToggle() {
   const t = $("#flexToggle");
   // needs per-queue counters in the data — hide against a pre-split dataset
-  if (!RAW.players.players.some(p => p.champions.some(c => c.q))) return;
+  if (!hasQueueRecords()) return;
   t.hidden = false;
   t.classList.toggle("active", flexOnly);
   t.addEventListener("click", () => {
