@@ -556,20 +556,33 @@ test('deployment fails if generated worker scoring differs from website source',
  assert(!html.includes("WORKER_URL+'/evaluation'"),'The browser must not upload predictions');
 });
 
-test('ban list uses measured DPM below 600 and preserves the five-game win-rate rule', () => {
+test('Ban List applies independent WR and role-relative damage rules', () => {
   const c = context();
-  const entries = (tags, dmg, changes = {}, byRole = false) => {
-    c.tags = tags;
-    c.record = { games: 5, wins: 4, dmg, dsecs: 600, ...changes };
-    return run(c, `D.champions[21].tags = tags;
-      banEntries({champions:[{championId:21,...record,roles:{UTILITY:record}}]},${byRole})`);
-  };
-  assert.equal(entries(['Marksman'], 5999)[0].lowDpm, 599.9);
-  assert.equal(entries(['Marksman'], 6000).length, 0);
-  for (const tags of [['Tank'], ['Mage','Support'], []])
-    assert.equal(entries(tags, 0).length, 0);
-  assert.equal(entries(['Tank'], 0, {wins:1}).length, 1);
-  assert.equal(entries(['Mage'], 0, {dsecs:0}).length, 0);
-  assert.equal(entries(['Mage'], 0, {games:4}).length, 0);
-  assert.equal(entries(['Mage'], 0, {}, true).length, 0);
+  run(c, `D.champions[21].tags = ['Marksman'];
+    const refs = opponentRoleDpm([
+      {q:440,secs:600,them:[{champ:21,role:'BOTTOM',dmg:4000},{champ:21,role:'TOP',dmg:2000}]},
+      {q:440,secs:1200,them:[{champ:21,role:'BOTTOM',dmg:20000}]},
+      {q:420,secs:600,them:[{champ:21,role:'BOTTOM',dmg:1}]}
+    ]);
+    function check(wins, dmg, lane='BOTTOM', byRole=true, games=20) {
+      const rec={wins,games,dmg,dsecs:600};
+      return banEntries({champions:[{championId:21,...rec,roles:{[lane]:rec}}]},byRole,refs);
+    }`);
+  assert.equal(run(c, "refs.get('21|BOTTOM')"), 800);
+  assert.equal(run(c, "check(11,5599)[0].lowDamage.average"), 800);
+  assert.equal(run(c, "check(11,5600).length"), 0);
+  assert.equal(run(c, "check(12,0).length"), 0);
+  assert.equal(run(c, "check(5,10000).length"), 1);
+  assert.equal(run(c, "check(6,10000).length"), 0);
+  assert.equal(run(c, "check(10,0,'MIDDLE').length"), 0);
+  assert.equal(run(c, "check(10,0,'UTILITY').length"), 0);
+  assert.equal(run(c, "check(2,0,'BOTTOM',true,4).length"), 0);
+  assert.equal(run(c, `banEntries({champions:[{championId:21,games:10,wins:5,
+    roles:{TOP:{games:5,dmg:1000,dsecs:600},BOTTOM:{games:5,dmg:6000,dsecs:1200}}}]},
+    false,refs)[0].lowDamage.average`), 600);
+  for (const tag of ['Tank','Support']) {
+    c.tag=tag;
+    assert.equal(run(c, "D.champions[21].tags=[tag];check(10,0).length"), 0);
+    assert.equal(run(c, "check(5,0).length"), 1);
+  }
 });

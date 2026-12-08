@@ -3521,19 +3521,52 @@ function profileHTML(cids) {
 // --- ban list -------------------------------------------------------------
 let banByRole = false;
 
-function banEntries(player, byRole) {
+// Opposing scoreboards provide a reference independent of the player's own record.
+function opponentRoleDpm(stacks) {
+  const totals = new Map();
+  for (const game of stacks) {
+    if (game.q !== 440 || !(game.secs >= 300)) continue;
+    for (const row of game.them || []) {
+      if (!Number.isFinite(row.dmg) || row.dmg < 0 || !ROLES.includes(row.role)) continue;
+      const key = row.champ + "|" + row.role;
+      const total = totals.get(key) || { damage: 0, seconds: 0 };
+      total.damage += row.dmg;
+      total.seconds += game.secs;
+      totals.set(key, total);
+    }
+  }
+  return new Map([...totals].map(([key, t]) => [key, 60 * t.damage / t.seconds]));
+}
+
+function banDamage(champ, role, benchmarks) {
+  const tags = D.champions[champ.championId]?.tags;
+  if (!tags?.length || tags.includes("Tank") || tags.includes("Support")) return null;
+  let damage = 0, seconds = 0, expectedDamage = 0, games = 0;
+  for (const lane of role ? [role] : ROLES) {
+    const r = champ.roles?.[lane];
+    const average = benchmarks.get(champ.championId + "|" + lane);
+    if (lane === "UTILITY" || !(average > 0) || !(r?.dsecs > 0) || !Number.isFinite(r.dmg)) continue;
+    games += r.games;
+    damage += r.dmg;
+    seconds += r.dsecs;
+    expectedDamage += average * r.dsecs / 60;
+  }
+  if (games < 5 || damage * 10 >= expectedDamage * 7) return null;
+  return { actual: 60 * damage / seconds, average: 60 * expectedDamage / seconds };
+}
+
+function banEntries(player, byRole, benchmarks) {
   const entries = [];
   for (const champ of player.champions) {
     const roles = byRole ? ROLES : [null];
     for (const role of roles) {
       const record = role ? champ.roles?.[role] : champ;
       if (!record || record.games < 5) continue;
-      const tags = D.champions[champ.championId]?.tags;
-      const damageEligible = tags?.length && !tags.includes("Tank") && !tags.includes("Support") && role !== "UTILITY";
-      const dpm = record.dsecs > 0 ? 60 * record.dmg / record.dsecs : null;
-      const lowDamage = damageEligible && dpm !== null && dpm < 600;
-      if (lowDamage || record.wins * 10 < record.games * 3) {
-        entries.push({ championId: champ.championId, role, games: record.games, wins: record.wins, lowDpm: lowDamage ? dpm : null });
+      const lowWinRate = record.wins * 10 < record.games * 3;
+      const lowDamage = record.wins * 100 <= record.games * 55
+        ? banDamage(champ, role, benchmarks) : null;
+      if (lowWinRate || lowDamage) {
+        entries.push({ championId: champ.championId, role, games: record.games, wins: record.wins, lowDamage });
       }
     }
   }
@@ -3542,23 +3575,25 @@ function banEntries(player, byRole) {
 }
 
 function renderBanPane() {
+  const benchmarks = opponentRoleDpm(D.stacks || []);
   const files = D.players.map(player => {
-    const entries = banEntries(player, banByRole);
+    const entries = banEntries(player, banByRole, benchmarks);
     if (!entries.length) return "";
-    const rows = entries.map(({ championId, role, games, wins, lowDpm }) => {
+    const rows = entries.map(({ championId, role, games, wins, lowDamage }) => {
       const rate = pct(wins / games);
       return `<li><img src="${champIcon(championId)}" alt="">
         <div><strong>${esc(champName(championId))}</strong>${role ? `<small>${ROLE_LABEL[role]}</small>` : ""}</div>
         <div class="ban-record"><b>${wins * 10 < games * 3 && rate === "30.0%" ? "&lt;30.0%" : rate}</b>
-          ${lowDpm != null ? `<small>${Math.floor(lowDpm)} DPM</small>` : ""}<small>${wins}W · ${games - wins}L · ${games} games</small></div></li>`;
+          ${lowDamage ? `<small>${Math.round(lowDamage.actual)} DPM · role average ${Math.round(lowDamage.average)}</small>` : ""}<small>${wins}W · ${games - wins}L · ${games} games</small></div></li>`;
     }).join("");
     return `<section class="ban-file"><h3>${avatar(player.riotId)}${esc(player.riotId)}
       <span class="ban-stamp" aria-hidden="true">Benched</span></h3><ul>${rows}</ul></section>`;
   }).join("");
 
   $("#ranked").innerHTML = `<div class="ban-toolbar">
-    <p>Under <b>30%</b> wins or under <b>600 DPM</b> on non-tank, non-support champions over <b>5+ games</b> ${banByRole ? "in the same role" : "across all roles"}
-      · ${flexOnly ? "Flex only" : "All tracked queues"}</p>
+    <p>Ranked flex · <b>5+ games</b>. Under <b>30% wins</b> or under <b>70% of average DPM</b> for the champion and role. Above <b>55% wins</b> excuses low damage.
+      Tank champions, support champions and support-role games are exempt from the damage rule. Averages use opponents in tracked five-stack games.
+      ${banByRole ? "" : "Across roles, averages are weighted by your time in each comparable role."}</p>
     <div class="tabs" role="group" aria-label="Champion records by role">
       <button type="button" data-ban-mode="all" aria-pressed="${!banByRole}" class="${banByRole ? "" : "active"}">All roles</button>
       <button type="button" data-ban-mode="role" aria-pressed="${banByRole}" class="${banByRole ? "active" : ""}">By role</button>
