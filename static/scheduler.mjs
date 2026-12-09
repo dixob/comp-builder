@@ -154,7 +154,7 @@ export class Scheduler {
       <div class="sched-identity"><label><span>${this.who?'Editing as':'I am'}</span><select data-control="who" data-focus="who" ${locked||!this.ready?'disabled':''}>${option('','Pick your name',this.who)}${this.roster.map(id=>option(id,id,this.who)).join('')}</select></label><span class="sched-status" role="status" aria-live="polite">${esc(this.status)}</span></div>
       ${this.error?`<div class="sched-error" role="alert">${esc(this.error)} ${this.conflict?'<button class="btn" data-action="reload">Use shared version</button><button class="btn" data-action="overwrite">Keep my changes</button>':`<button class="btn" data-action="retry" ${this.saving?'disabled':''}>Retry</button>`}</div>`:''}
       <div class="sched-layout ${monthView?'sched-month-layout':''}"><section class="sched-editor" aria-label="Availability calendar"><div class="sched-toolbar"><div class="tabs" role="group" aria-label="Availability view"><button data-mode="mine" data-focus="mine" aria-pressed="${this.mode==='mine'}" class="${this.mode==='mine'?'active':''}">My availability</button><button data-mode="group" data-focus="group" aria-pressed="${this.mode==='group'}" class="${this.mode==='group'?'active':''}">Group overlap</button></div><span class="hint">8–11 PM ${esc(this.zoneLabel())}</span></div>
-      ${this.mode==='mine'?'<p class="hint">Tap a day to toggle availability.</p>':''}
+      ${this.mode==='mine'||monthView?`<p class="hint">${this.who?'Tap a day to toggle your availability.':'Pick your name to mark availability.'}</p>`:''}
 
       <div class="sched-calendar ${monthView?'sched-month':''}" role="group" aria-label="${monthView?'Monthly':'Two-week'} evening availability">${monthView?['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<span class="sched-weekday">${d}</span>`).join(''):''}${this.calendarHTML(dates,records)}</div>
       ${this.mode==='group'?this.playersHTML():''}
@@ -198,19 +198,20 @@ export class Scheduler {
     return dates.map((date,index)=>{
       const [start,end]=this.eveningBounds(date),group=this.mode==='group';
       const own=date>=this.week&&date<addDays(this.week,7)?this.draft?.intervals||[]:records[this.who]?.intervals||[];
-      const selected=covers(own,start,end);
+      const selected=covers(own,start,end),monthEditing=group&&this.view==='month'&&!!this.who;
       const people=this.roster.filter(id=>covers(records[id]?.intervals||[],start,end));
       const past=end<=Date.now(),highlight=this.highlight&&this.highlight.start<end&&this.highlight.end>start;
       const outside=this.view==='month'&&date.slice(0,7)!==this.month.slice(0,7);
       const state=selected?'✓ Available':past?'Past':'Tap to add';
       return `${this.view!=='month'&&index%7===0?`<div class="sched-week-label">${esc(this.labelDay(date))} – ${esc(this.labelDay(addDays(date,6)))}</div>`:''}<button type="button" class="sched-day ${group?'sched-heat':selected?'sched-selected':''} ${highlight?'sched-highlight':''} ${people.length>=5?'sched-ready':''} ${outside?'sched-outside':''}"
-        ${group?`data-group-day="${date}"`:`data-toggle-day="${date}" aria-pressed="${selected}"`}
+        ${group?`data-group-day="${date}" ${monthEditing?`aria-pressed="${selected}"`:''}`:`data-toggle-day="${date}" aria-pressed="${selected}"`}
         data-focus="day-${date}" style="--heat:${Math.round(people.length/Math.max(this.roster.length,1)*60)}%"
-        aria-label="${esc(this.labelDay(date,true))}, 8–11 PM ${esc(this.zoneLabel())}: ${group?people.length+' available all evening':selected?'available; tap to turn off':past?'past':!this.who?'pick your name first':'tap to mark available'}"
-        ${!group&&(!this.dateEditable(date)||past)?'disabled':''}>
+        aria-label="${esc(this.labelDay(date,true))}, 8–11 PM ${esc(this.zoneLabel())}: ${group?people.length+' available all evening'+(monthEditing?selected?'; you are available; tap to turn off':'; tap to mark yourself available':''):selected?'available; tap to turn off':past?'past':!this.who?'pick your name first':'tap to mark available'}"
+        ${(!group||monthEditing)&&(!this.dateEditable(date)||past)?'disabled':''}>
         ${this.view==='month'?'':`<span>${esc(this.labelDay(date).split(',')[0])}</span>`}<strong>${Number(date.slice(-2))}</strong>
-        <span class="sched-block-state">${group?people.length+'/5 free':this.view==='month'?(selected?'✓':past?'·':'+'):state}</span>
-        ${!group?`<span class="sched-count">${people.length}/5 free</span>`:''}
+        <span class="sched-block-state">${group?people.length+' free':this.view==='month'?(selected?'✓':past?'·':'+'):state}</span>
+        ${!group?`<span class="sched-count">${people.length} free</span>`:''}
+        ${monthEditing&&selected?'<small class="sched-own-state">✓ You</small>':''}
       </button>`;
     }).join('');
   }
@@ -240,12 +241,13 @@ export class Scheduler {
       if(this.mode==='group'&&!this.highlight)this.selectDefaultDay();
       this.render();}));
     root.querySelectorAll('[data-toggle-day]').forEach(b=>b.addEventListener('click',()=>this.toggleDay(b.dataset.toggleDay)));
-    root.querySelectorAll('[data-group-day]').forEach(b=>b.addEventListener('click',()=>{
-      const [start,end]=this.eveningBounds(b.dataset.groupDay);
-      if(this.view==='month'&&!this.dirty&&!this.saving){const week=weekOf(start,this.zone);if(week!==this.week){this.week=week;this.resetDraft();}}
-      this.highlight={start,end};this.showDetail(start,end);this.render();
-    }));
+    root.querySelectorAll('[data-group-day]').forEach(b=>b.addEventListener('click',()=>this.selectGroupDay(b.dataset.groupDay)));
     root.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>this.action(b.dataset.action)));
+  }
+  selectGroupDay(date) {
+    const [start,end]=this.eveningBounds(date);
+    if(this.view==='month'&&this.who)this.toggleDay(date);
+    this.highlight={start,end};this.showDetail(start,end);this.render();
   }
   selectDefaultDay() {
     const today=dateAt(Date.now(),this.zone);

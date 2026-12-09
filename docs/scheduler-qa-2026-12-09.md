@@ -91,3 +91,28 @@ Browser checks on isolated local data verified:
 
 These are agent-run acceptance scenarios, not physical-device testing or user
 sign-off. All test availability writes remained local.
+
+## Final mobile saving and synchronization pass
+
+Calendar counts now show “5 free” instead of “5/5 free”; five or more still makes
+the panel green. Fixed month-calendar taps in Group overlap: when a roster player
+is selected, tapping a date toggles that player's full Eastern evening and shows
+“✓ You”. With no selected identity, group inspection remains read-only. Two-week
+Group overlap remains an inspection view; My availability edits those day cards.
+
+Two isolated browser pages at 390 px and 320 px used the actual ScheduleHub with
+a separate local data file. No production availability was edited during QA.
+Verified through UI actions and automatic polling, without refreshing the observer:
+
+- A day tap saved, appeared in the other page's count and player list, and survived
+  reloading the editor.
+- Turning the day off saved and removed it from the observer's count and list.
+- Month taps worked directly in Group overlap, including the smaller 320 px view.
+- Saving dates in separate weeks preserved both selections after reload.
+- A second player's month edit propagated back to the first page, verifying sharing
+  in both directions.
+- Neither phone viewport had body overflow; neither page logged JavaScript errors.
+
+Automated suite: **109 passed, 0 failed**, including new tests for editing from
+month Group overlap and preventing edits when no identity is selected. These are
+browser viewport checks, not a claim of testing physical iOS or Android devices.

@@ -149,9 +149,9 @@ test('five-player readiness uses full-evening players and stays green above five
   const {s}=setup(t);s.mode='group';const date=addDays(s.week,10),[start,end]=s.eveningBounds(date);
   for(const id of roster.slice(0,4))s.records[id]={intervals:[[start,end]],responses:[],version:1};
   s.records[roster[4]]={intervals:[[start,start+4*HALF_HOUR]],responses:[],version:1};
-  let html=s.calendarHTML([date],s.records);assert.match(html,/4\/5 free/);assert.doesNotMatch(html,/sched-ready/);
-  s.records[roster[4]].intervals=[[start,end]];html=s.calendarHTML([date],s.records);assert.match(html,/5\/5 free/);assert.match(html,/sched-ready/);
-  s.records[roster[5]]={intervals:[[start,end]],responses:[],version:1};assert.match(s.calendarHTML([date],s.records),/6\/5 free/);
+  let html=s.calendarHTML([date],s.records);assert.match(html,/4 free/);assert.doesNotMatch(html,/sched-ready/);
+  s.records[roster[4]].intervals=[[start,end]];html=s.calendarHTML([date],s.records);assert.match(html,/5 free/);assert.match(html,/sched-ready/);
+  s.records[roster[5]]={intervals:[[start,end]],responses:[],version:1};assert.match(s.calendarHTML([date],s.records),/6 free/);
 });
 
 
@@ -167,4 +167,18 @@ test('the shared evening defaults to Eastern and follows summer and winter offse
   const {s}=setup(t);assert.equal(s.zone,'America/New_York');assert.equal(s.zoneLabel(),'Eastern (ET)');
   assert.equal(new Date(s.eveningBounds('2027-01-15')[0]).toISOString(),'2027-01-16T01:00:00.000Z');
   assert.equal(new Date(s.eveningBounds('2027-07-15')[0]).toISOString(),'2027-07-16T00:00:00.000Z');
+});
+
+
+test('month group calendar toggles the selected player and updates the shared preview',async t=>{
+  const {s}=setup(t);s.view='month';s.mode='group';const date=addDays(s.week,10);
+  s.selectGroupDay(date);assert.equal(s.dirty,true);assert.deepEqual(s.draft.intervals,[s.eveningBounds(date)]);
+  assert.deepEqual(s.availablePlayers.map(p=>p.id),[s.who]);
+  s.selectGroupDay(date);assert.deepEqual(s.draft.intervals,[]);assert.equal(s.availablePlayers.length,0);
+});
+
+test('group day selection is read-only without a player or in the two-week view',t=>{
+  const {s}=setup(t),date=addDays(s.week,3);
+  s.selectGroupDay(date);assert.equal(s.dirty,false);
+  s.view='month';s.who='';s.selectGroupDay(date);assert.equal(s.dirty,false);
 });
