@@ -21,7 +21,7 @@ export class Scheduler {
     try { parts(Date.now(),this.zone); } catch { this.zone='America/New_York'; }
     this.week = weekOf(Date.now(),this.zone); this.period=this.week; this.who=store.get('schedulePlayer')||'';
     this.roster=roster; this.url=url; this.records={}; this.ready=false; this.loading=false;
-    this.mode='mine'; this.view='week'; this.month=dateAt(Date.now(),this.zone).slice(0,7)+'-01';
+    this.mode='group'; this.view='week'; this.month=dateAt(Date.now(),this.zone).slice(0,7)+'-01';
     this.status='Loading shared availability…'; this.error=''; this.detail=''; this.form=null;
     this.draft=null; this.dirty=false; this.generation=0; this.saving=false; this.conflict=null;
     this.flight=null; this.undo=null;
@@ -65,7 +65,7 @@ export class Scheduler {
       if(first||oldVersion!==this.record().version) {
         const openForm=this.form;this.resetDraft();this.form=openForm;
       }
-      if(first)this.recover();
+      if(first){this.recover();if(this.mode==='group')this.selectDefaultDay();}
       if(first||old!==JSON.stringify(this.records)||this.loadFailed){
         if(this.mode==='group'&&this.highlight)this.showDetail(this.highlight.start,this.highlight.end);
         this.render();this.loadFailed=false;
@@ -252,7 +252,7 @@ export class Scheduler {
       this.form=null;this.render();
     }));
     root.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{this.mode=b.dataset.mode;this.form=null;
-      if(this.mode==='group'&&!this.highlight){const date=this.view==='month'?(dateAt(Date.now(),this.zone).slice(0,7)===this.month.slice(0,7)?dateAt(Date.now(),this.zone):this.month):(dateAt(Date.now(),this.zone)>=this.period&&dateAt(Date.now(),this.zone)<addDays(this.period,14)?dateAt(Date.now(),this.zone):this.period);const [start,end]=this.eveningBounds(date);this.highlight={start,end};this.showDetail(start,end);}
+      if(this.mode==='group'&&!this.highlight)this.selectDefaultDay();
       this.render();}));
     root.querySelectorAll('[data-toggle-day]').forEach(b=>b.addEventListener('click',()=>this.toggleDay(b.dataset.toggleDay)));
     root.querySelectorAll('[data-group-day]').forEach(b=>b.addEventListener('click',()=>{
@@ -271,6 +271,12 @@ export class Scheduler {
         const date=this.form.date;this.form=null;this.setDayTime(date,s,end);
       });
     }
+  }
+  selectDefaultDay() {
+    const today=dateAt(Date.now(),this.zone);
+    const date=this.view==='month'?(today.slice(0,7)===this.month.slice(0,7)?today:this.month):
+      (today>=this.period&&today<addDays(this.period,14)?today:this.period);
+    const [start,end]=this.eveningBounds(date);this.highlight={start,end};this.showDetail(start,end);
   }
   showDetail(start,end) {
     const records=this.displayedRecords();this.availablePlayers=[];this.detail='';
