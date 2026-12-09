@@ -37,7 +37,7 @@ export function instantAt(date, minutes, zone) {
 }
 export function weekBounds(week, zone) { return [instantAt(week, 0, zone), instantAt(addDays(week, 7), 0, zone)]; }
 export function daySlots(date, zone, evening = false) {
-  const start = instantAt(date, evening ? 18 * 60 : 0, zone), end = instantAt(addDays(date, 1), 0, zone);
+  const start = instantAt(date, evening ? 20 * 60 : 0, zone), end = evening ? instantAt(date, 23 * 60, zone) : instantAt(addDays(date, 1), 0, zone);
   return Array.from({ length: (end - start) / HALF_HOUR }, (_, i) => start + i * HALF_HOUR);
 }
 export function mergeIntervals(intervals) {

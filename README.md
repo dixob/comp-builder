@@ -40,7 +40,10 @@ Matchup win rates and sample sizes remain visible; tapping an answer locks it in
 ## Shared availability
 
 Open **Schedule**, choose your existing roster name, and mark the times you are
-free. Desktop supports calendar painting; phones use day/start/end controls.
+free. On phones and desktop, tap a calendar date to toggle **8–11 PM** in the
+selected time zone. The weekly calendar shows half-hour slots and group overlap;
+slots can be adjusted individually, and **Add time** supports custom ranges.
+Desktop also supports dragging through time slots.
 Changes save automatically to a separate Cloudflare Durable Object and other
 open schedules refresh every ten seconds. The default recommendation needs five
 of the same players for a continuous two-hour session; both values are adjustable.

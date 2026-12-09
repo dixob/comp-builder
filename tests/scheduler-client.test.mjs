@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Scheduler} from '../static/scheduler.mjs';
-import {weekBounds,HALF_HOUR} from '../static/scheduler-core.mjs';
+import {weekBounds,HALF_HOUR,daySlots,addDays} from '../static/scheduler-core.mjs';
 const roster=JSON.parse(fs.readFileSync(new URL('../data/players.json',import.meta.url))).players.map(p=>p.riotId);
 function setup(t) {
   globalThis.window={addEventListener(){}};
@@ -54,4 +54,38 @@ test('a late poll cannot replace edits that began while the request was in fligh
   const pending=s.load();mark(s,start,end);
   resolve({ok:true,status:200,data:{roster,records:Object.fromEntries(roster.map(id=>[id,{version:0,intervals:[],responses:[]}]))}});
   await pending;assert.equal(s.draft.intervals.length,1);assert.equal(s.dirty,true);
+});
+
+
+test('date toggle saves 8–11 PM, clears only that evening, and supports undo',async t=>{
+  const {s}=setup(t);const date=addDays(s.week,10),slots=daySlots(date,s.zone,true);
+  s.week=addDays(s.week,7);s.resetDraft();
+  const start=slots[0],end=slots.at(-1)+HALF_HOUR;
+  const outside=[start-2*HALF_HOUR,start-HALF_HOUR];
+  s.draft.intervals=[outside];
+  s.toggleDay(date);
+  assert.equal(slots.length,6);
+  assert.match(s.labelTime(start),/8:00 PM/);assert.match(s.labelTime(end),/11:00 PM/);
+  assert.deepEqual(s.draft.intervals,[outside,[start,end]]);assert.equal(s.dirty,true);
+  let payload;s.request=async options=>{payload=JSON.parse(options.body);return {ok:true,status:200,data:{record:receipt(s,payload)}};};
+  await s.save();assert.equal(s.dirty,false);assert.deepEqual(payload.intervals,[outside,[start,end]]);
+  s.toggleDay(date);assert.deepEqual(s.draft.intervals,[outside]);
+  await s.action('undo');assert.deepEqual(s.draft.intervals,[outside,[start,end]]);
+});
+
+test('date toggle fills a partial evening and ignores past dates or missing identity',t=>{
+  const {s}=setup(t);const date=addDays(s.week,10),slots=daySlots(date,s.zone,true);
+  s.week=addDays(s.week,7);s.resetDraft();
+  s.draft.intervals=[[slots[1],slots[3]]];s.toggleDay(date);
+  assert.deepEqual(s.draft.intervals,[[slots[0],slots.at(-1)+HALF_HOUR]]);
+  const before=structuredClone(s.draft.intervals);s.toggleDay('2020-01-01');assert.deepEqual(s.draft.intervals,before);
+  s.who='';s.toggleDay(date);assert.deepEqual(s.draft.intervals,before);
+});
+
+test('default evenings remain six half-hours across daylight saving changes',()=>{
+  for(const date of ['2026-03-08','2026-11-01']) {
+    const slots=daySlots(date,'America/New_York',true);
+    assert.equal(slots.length,6);
+    assert.equal(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric'}).format(slots[0]),'8 PM');
+  }
 });

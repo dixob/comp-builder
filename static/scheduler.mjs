@@ -136,33 +136,41 @@ export class Scheduler {
   render() {
     const root=this.element;if(!root?.isConnected||this.drag)return;
     const focus=document.activeElement?.closest('[data-focus]')?.dataset.focus;
+    const calendarScroll=root.querySelector('.sched-calendar-scroll')?.scrollLeft||0;
     const form=this.form;const [start,end]=this.bounds(), dates=Array.from({length:7},(_,i)=>addDays(this.week,i));
-    const clockChange=dates.some(date=>daySlots(date,this.zone).length!==48);
+    const clockChange=!this.evening&&dates.some(date=>daySlots(date,this.zone).length!==48);
     const records=this.displayedRecords(), states=this.roster.map(id=>responseState(records[id],start,end));
     const responded=states.filter(s=>s==='available'||s==='unavailable').length;
     const best=bestWindows(records,this.roster,start,end,this.duration*HALF_HOUR,this.minimum);this.results=best.results;
     const locked=this.dirty||this.saving, zones=[...new Set([this.zone,...ZONES])];
-    root.innerHTML=`<div class="sched"><header class="sched-title"><div><h1>When can we play?</h1><p class="dim">Pick your name, then add the times you’re free.</p></div><button class="btn ghost" data-action="share">Copy schedule link</button></header>
+    root.innerHTML=`<div class="sched"><header class="sched-title"><div><h1>When can we play?</h1><p class="dim">Pick your name, then tap the days you can play.</p></div><button class="btn ghost" data-action="share">Copy schedule link</button></header>
       <div class="sched-week"><div class="sched-row"><button class="btn ghost" data-action="previous" aria-label="Previous week" ${locked||start<Date.now()-21*DAY?'disabled':''}>←</button><strong>${esc(this.labelDay(this.week))} – ${esc(this.labelDay(addDays(this.week,6)))}</strong><button class="btn ghost" data-action="next" aria-label="Next week" ${locked||end>Date.now()+77*DAY?'disabled':''}>→</button><button class="btn ghost" data-action="today" ${locked?'disabled':''}>This week</button></div><label>Times in <select data-control="zone" data-focus="zone" ${locked?'disabled':''}>${zones.map(z=>option(z,z.replaceAll('_',' '),this.zone)).join('')}</select></label></div>
       <div class="sched-identity"><label><span>${this.who?'Editing as':'I am'}</span><select data-control="who" data-focus="who" ${locked||!this.ready?'disabled':''}>${option('','Pick your name',this.who)}${this.roster.map(id=>option(id,id,this.who)).join('')}</select></label><span class="sched-status" role="status" aria-live="polite">${esc(this.status)}</span></div>
       ${this.error?`<div class="sched-error" role="alert">${esc(this.error)} ${this.conflict?'<button class="btn" data-action="reload">Use shared version</button><button class="btn" data-action="overwrite">Keep my changes</button>':`<button class="btn" data-action="retry" ${this.saving?'disabled':''}>Retry</button>`}</div>`:''}
       <div class="sched-layout"><section class="sched-editor" aria-label="Weekly availability"><div class="sched-toolbar"><div class="tabs" role="group" aria-label="Availability view"><button data-mode="mine" data-focus="mine" aria-pressed="${this.mode==='mine'}" class="${this.mode==='mine'?'active':''}">My availability</button><button data-mode="group" data-focus="group" aria-pressed="${this.mode==='group'}" class="${this.mode==='group'?'active':''}">Group overlap</button></div><label class="sched-hours"><input type="checkbox" data-control="allhours" data-focus="allhours" ${this.evening?'':'checked'}> All hours</label></div>
-      <p class="hint sched-desktop">${this.mode==='mine'?'Click or drag down a day to mark free time. Use Add time for exact ranges.':'Select a time to see who can play. Numbers show players available.'}</p>
-      ${this.mode==='mine'?`<div class="sched-actions"><button class="btn" data-action="add" data-focus="add" ${this.canEdit()?'':'disabled'}>+ Add time</button><button class="btn ghost" data-action="copy" ${this.canEdit()?'':'disabled'}>Copy last week</button><button class="btn ghost" data-action="undo" ${this.undo&&this.canEdit()?'':'disabled'}>Undo</button><button class="btn ghost" data-action="unavailable" ${this.canEdit()?'':'disabled'}>Unavailable this week</button></div>`:''}
+      <p class="hint">${this.mode==='mine'?'Tap a date for 8–11 PM. Tap again to turn it off. Adjust individual time slots below.':'Tap a time to see who can play. Numbers show players available.'}</p>
       ${form?this.formHTML():''}
-      ${clockChange?'<p class="hint">Clocks change this week. Use the day list and exact time-zone labels to add availability.</p>':`<div class="sched-calendar sched-desktop" aria-label="Weekly half-hour availability">${this.calendarHTML(dates,records)}</div>`}
-      <div class="${clockChange?'sched-day-list':'sched-mobile'}">${this.mobileHTML(dates,records)}</div>
-      <p class="sched-legend">${this.mode==='mine'?'✓ Available · Unmarked times are not offered.':'Counts are available players, not confirmed attendance.'}</p>
+      ${clockChange?'<p class="hint">Clocks change this week. Use the day list and exact time-zone labels to add availability.</p>':`<div class="sched-calendar-scroll" tabindex="0" role="region" aria-label="Weekly availability calendar, scroll sideways on narrow screens"><div class="sched-calendar" aria-label="Weekly half-hour availability">${this.calendarHTML(dates,records)}</div></div>`}
+      ${clockChange?`<div class="sched-day-list">${this.mobileHTML(dates,records)}</div>`:''}
+      ${this.mode==='mine'?`<div class="sched-actions"><button class="btn" data-action="add" data-focus="add" ${this.canEdit()?'':'disabled'}>+ Add time</button><button class="btn ghost" data-action="copy" ${this.canEdit()?'':'disabled'}>Copy last week</button><button class="btn ghost" data-action="undo" ${this.undo&&this.canEdit()?'':'disabled'}>Undo</button><button class="btn ghost" data-action="unavailable" ${this.canEdit()?'':'disabled'}>Unavailable this week</button></div>`:''}
+      <p class="sched-legend">${this.mode==='mine'?'✓ Available · Each slot is 30 minutes. Changes save automatically.':'Counts are available players, not confirmed attendance.'}</p>
       <p class="sched-detail" role="status" aria-live="polite">${esc(this.detail)}</p>
       </section><aside class="sched-aside"><section><h2>${best.enough?'Best times':'Closest times'}</h2><div class="sched-filters"><label>Session<select data-control="duration" data-focus="duration">${[2,3,4,6,8].map(n=>option(n,`${n/2} hour${n===2?'':'s'}`,this.duration)).join('')}</select></label><label>Players needed<select data-control="minimum" data-focus="minimum">${this.roster.map((_,i)=>i+1).filter(n=>n>=2).map(n=>option(n,n===this.roster.length?`Everyone (${n})`:n,this.minimum)).join('')}</select></label></div><p class="hint">${this.dirty?'Includes your unsaved changes.':best.enough?'Same players for the entire session.':`No ${this.minimum}-player window yet.`}</p><div class="sched-results">${this.resultsHTML()}</div></section>
       <section class="sched-responses"><h2>${responded} of ${this.roster.length} responded</h2><p class="hint">For the week shown in your time zone.</p>${this.roster.map((id,i)=>`<div class="sched-person"><span>${esc(shortName(id))}${id===this.who?' · you':''}</span><span>${{unknown:'Not answered',partial:'Partly entered',available:'✓ Added times',unavailable:'Unavailable'}[states[i]]}</span></div>`).join('')}</section></aside></div>
       <p class="hint sched-footnote">Shared with the group. Choose your own player name; name selection does not require an account. Availability is not a booking.</p></div>`;
     this.bind();
+    const calendar=root.querySelector('.sched-calendar-scroll');if(calendar)calendar.scrollLeft=calendarScroll;
     if(focus)root.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
   }
   calendarHTML(dates,records) {
     const slots=dates.map(d=>daySlots(d,this.zone,this.evening)), length=Math.max(...slots.map(a=>a.length));
-    let html='<div></div>'+dates.map(d=>`<div class="sched-day">${esc(this.labelDay(d))}</div>`).join('');
+    let html='<div class="sched-time">'+(this.evening?'8–11<br>PM':'Time')+'</div>'+dates.map(d=>{
+      const evening=daySlots(d,this.zone,true),start=evening[0],end=evening.at(-1)+HALF_HOUR;
+      const selected=covers(this.draft?.intervals||[],start,end),partial=!selected&&clipIntervals(this.draft?.intervals||[],start,end).length>0;
+      const label=this.labelDay(d).split(',')[0],number=Number(d.slice(-2));
+      const content=`<span>${esc(label)}</span><strong>${number}</strong>`;
+      return this.mode==='mine'?`<button type="button" class="sched-day ${selected?'sched-selected':''} ${partial?'sched-partial':''}" data-toggle-day="${d}" data-focus="day-${d}" aria-pressed="${selected}" aria-label="${esc(this.labelDay(d,true))}, 8–11 PM: ${selected?'available; tap to turn off':partial?'partly available; tap for full evening':'tap to mark available'}" ${this.canEdit()&&end>Date.now()?'':'disabled'}>${content}<span>${selected?'✓ Yes':partial?'Partial':'+ Yes'}</span></button>`:`<div class="sched-day">${content}</div>`;
+    }).join('');
     for(let i=0;i<length;i++) {
       const ref=slots.find(s=>s[i]!==undefined)?.[i];
       html+=`<div class="sched-time">${i%2===0?esc(this.labelTime(ref)):''}</div>`;
@@ -194,8 +202,15 @@ export class Scheduler {
   }
   openForm(date=addDays(this.week,Math.max(0,Math.min(6,Math.floor((Date.parse(dateAt(Date.now(),this.zone))-Date.parse(this.week))/DAY))))) {
     const slots=daySlots(date,this.zone,true);
-    this.form={date,start:slots[2]||slots[0],end:slots[6]||slots.at(-1)+HALF_HOUR};
+    this.form={date,start:slots[0],end:slots.at(-1)+HALF_HOUR};
     this.render();this.element.querySelector('[name="day"]')?.focus();
+  }
+  toggleDay(date) {
+    if(!this.canEdit())return;
+    const slots=daySlots(date,this.zone,true),start=slots[0],end=slots.at(-1)+HALF_HOUR;
+    if(end<=Date.now())return;
+    const selected=covers(this.draft.intervals,start,end);
+    this.edit(replaceRange(this.draft.intervals,start,end,selected?[]:[[start,end]]));
   }
   bind() {
     const root=this.element;
@@ -208,6 +223,7 @@ export class Scheduler {
       this.render();
     }));
     root.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{this.mode=b.dataset.mode;this.form=null;this.render();}));
+    root.querySelectorAll('[data-toggle-day]').forEach(b=>b.addEventListener('click',()=>this.toggleDay(b.dataset.toggleDay)));
     root.querySelectorAll('[data-add-day]').forEach(b=>b.addEventListener('click',()=>this.openForm(b.dataset.addDay)));
     root.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{const [s,e]=b.dataset.remove.split(',').map(Number);this.edit(replaceRange(this.draft.intervals,s,e,[]));}));
     root.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>this.action(b.dataset.action)));
