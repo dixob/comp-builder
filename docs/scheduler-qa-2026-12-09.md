@@ -116,3 +116,12 @@ Verified through UI actions and automatic polling, without refreshing the observ
 Automated suite: **109 passed, 0 failed**, including new tests for editing from
 month Group overlap and preventing edits when no identity is selected. These are
 browser viewport checks, not a claim of testing physical iOS or Android devices.
+
+## Two-week Group overlap editing
+
+Extended the same direct toggle behavior to two-week Group overlap. Both views
+now save the selected player's availability on a day tap and show “✓ You”.
+No identity means read-only inspection. A 390 px browser check verified enabling
+a second-week day, automatic saving, the matching available-player list, reload
+persistence, and disabling it again. All writes used isolated local storage.
+Automated suite: **110 passed, 0 failed**.

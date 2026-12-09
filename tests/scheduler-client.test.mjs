@@ -170,15 +170,14 @@ test('the shared evening defaults to Eastern and follows summer and winter offse
 });
 
 
-test('month group calendar toggles the selected player and updates the shared preview',async t=>{
-  const {s}=setup(t);s.view='month';s.mode='group';const date=addDays(s.week,10);
+for(const view of ['week','month'])test(view+' group calendar toggles the selected player and updates the shared preview',async t=>{
+  const {s}=setup(t);s.view=view;s.mode='group';const date=addDays(s.week,10);
   s.selectGroupDay(date);assert.equal(s.dirty,true);assert.deepEqual(s.draft.intervals,[s.eveningBounds(date)]);
   assert.deepEqual(s.availablePlayers.map(p=>p.id),[s.who]);
   s.selectGroupDay(date);assert.deepEqual(s.draft.intervals,[]);assert.equal(s.availablePlayers.length,0);
 });
 
-test('group day selection is read-only without a player or in the two-week view',t=>{
-  const {s}=setup(t),date=addDays(s.week,3);
-  s.selectGroupDay(date);assert.equal(s.dirty,false);
-  s.view='month';s.who='';s.selectGroupDay(date);assert.equal(s.dirty,false);
+test('group day selection is read-only without a player in either view',t=>{
+  const {s}=setup(t),date=addDays(s.week,3);s.who='';
+  for(const view of ['week','month']){s.view=view;s.selectGroupDay(date);assert.equal(s.dirty,false);}
 });

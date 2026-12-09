@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Comp Builder</title>
 <link rel="icon" type="image/svg+xml" href="static/logo-chibi.svg">
-<link rel="stylesheet" href="static/scheduler.css?v=20261209-mobile-qa">
+<link rel="stylesheet" href="static/scheduler.css?v=20261209-group-tap">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -2029,7 +2029,7 @@ function render() {
     setHaunt(false);
     $("#app").innerHTML = `${pageNav()}<div id="schedulePane"><p class="hint">Loading shared availability…</p></div>`;
     wirePageNav();
-    schedulerLoad ||= import('./static/scheduler.mjs?v=20261209-mobile-qa');
+    schedulerLoad ||= import('./static/scheduler.mjs?v=20261209-group-tap');
     schedulerLoad.then(module => {
       schedulerModule = module;
       if (page === "schedule") module.mountScheduler($("#schedulePane"), {roster:D.players.map(p=>p.riotId),url:WORKER_URL});
