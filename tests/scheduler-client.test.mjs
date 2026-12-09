@@ -97,10 +97,10 @@ test('evening overlap distinguishes full, partial, unavailable, and unanswered p
   s.records[roster[1]]={version:1,intervals:[[start,start+4*HALF_HOUR]],responses:[[start,end]]};
   s.records[roster[2]]={version:1,intervals:[],responses:[[start,end]]};
   s.showDetail(start,end);
-  assert.deepEqual(s.availablePlayers.map(p=>[p.id,p.partial]),[[roster[0],false],[roster[1],true]]);
+  assert.deepEqual(s.availablePlayers.map(p=>p.id),[roster[0]]);
   assert.equal(s.detail,'');
   s.mode='group';const markup=s.calendarHTML([date],s.records);
-  assert.match(markup,/1 available all evening, 1 available part of the evening/);
+  assert.match(markup,/1 available all evening/);
 });
 
 test('rapid whole-day toggles save only the final choice',async t=>{
@@ -163,9 +163,8 @@ test('two-week navigation advances 14 days while edits retain the visible period
 });
 
 
-test('custom time replaces or clears a day without needing a separate saved-time list',t=>{
-  const {s}=setup(t);const date=addDays(s.week,3),[start,end]=s.eveningBounds(date),next=s.eveningBounds(addDays(date,1));
-  s.draft.intervals=[[start,end],next];s.setDayTime(date,start,start+4*HALF_HOUR);
-  assert.deepEqual(s.draft.intervals,[[start,start+4*HALF_HOUR],next]);
-  s.setDayTime(date,null,null);assert.deepEqual(s.draft.intervals,[next]);
+test('the shared evening defaults to Eastern and follows summer and winter offsets',t=>{
+  const {s}=setup(t);assert.equal(s.zone,'America/New_York');assert.equal(s.zoneLabel(),'Eastern (ET)');
+  assert.equal(new Date(s.eveningBounds('2027-01-15')[0]).toISOString(),'2027-01-16T01:00:00.000Z');
+  assert.equal(new Date(s.eveningBounds('2027-07-15')[0]).toISOString(),'2027-07-16T00:00:00.000Z');
 });

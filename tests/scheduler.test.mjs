@@ -21,7 +21,7 @@ function harness() {
   return {hub,storage,env,data};
 }
 const payload=(changes={})=>({playerId:roster[0],version:0,requestId:crypto.randomUUID(),start,end,
-  intervals:[[slot,slot+4*H]],answered:true,timezone:zone,...changes});
+  intervals:[[slot,slot+6*H]],answered:true,timezone:zone,...changes});
 const request=body=>new Request('https://schedule.local/schedule',body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});
 async function post(hub,body){const res=await hub.fetch(request(body));return {status:res.status,data:await res.json()};}
 
@@ -42,12 +42,11 @@ test('copying a week preserves local wall time across a DST boundary',()=>{
   assert.equal(copied[0][0]-old,7*DAY-3600000);
 });
 
-test('local half hours in quarter-offset zones can be saved and recommended',async()=>{
-  const {hub}=harness(), timezone='Asia/Kathmandu', [s,e]=weekBounds(week,timezone), t=instantAt(addDays(week,4),1200,timezone);
-  assert.equal((await post(hub,payload({start:s,end:e,intervals:[[t,t+4*H]],timezone}))).status,200);
-  const records=Object.fromEntries(roster.slice(0,2).map(id=>[id,{intervals:[[t,t+4*H]]}]));
-  const result=bestWindows(records,roster,s,e,4*H,2,s);
-  assert.equal(result.results[0].start,t);
+test('partial and non-Eastern evening slots are rejected',async()=>{
+  const {hub,data}=harness();
+  for(const intervals of [[[slot,slot+4*H]],[[slot+2*H,slot+6*H]],[[slot+6*H,slot+12*H]]])
+    assert.equal((await post(hub,payload({intervals}))).status,400);
+  assert.equal(data.size,0);
 });
 
 test('interval edits preserve adjacent weeks and merge contiguous selections',()=>{
@@ -93,12 +92,11 @@ test('stale concurrent writes conflict and a lost-response retry is idempotent',
   assert.equal((await post(hub,{...original,intervals:[]})).status,400);
 });
 
-test('saving an overlapping timezone view preserves out-of-view availability',async()=>{
-  const {hub}=harness();
-  await post(hub,payload({intervals:[[start,start+H],[slot,slot+H]]}));
-  const [westStart,westEnd]=weekBounds(week,'America/Los_Angeles');
-  const r=await post(hub,payload({version:1,start:westStart,end:westEnd,intervals:[],timezone:'America/Los_Angeles'}));
-  assert.equal(r.status,200);assert.deepEqual(r.data.record.intervals,[[start,start+H]]);
+test('clearing one week preserves full evenings in other weeks',async()=>{
+  const {hub}=harness();await post(hub,payload());
+  const [s,e]=weekBounds(addDays(week,7),zone);
+  const r=await post(hub,payload({version:1,start:s,end:e,intervals:[],answered:false}));
+  assert.equal(r.status,200);assert.deepEqual(r.data.record.intervals,[[slot,slot+6*H]]);
 });
 
 test('undoing the first response restores not-answered instead of unavailable',async()=>{

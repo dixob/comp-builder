@@ -1,4 +1,4 @@
-import { DAY, HALF_HOUR, mergeIntervals, clipIntervals, replaceRange } from '../../static/scheduler-core.mjs';
+import { DAY, HALF_HOUR, mergeIntervals, clipIntervals, replaceRange, instantAt, dateAt } from '../../static/scheduler-core.mjs';
 
 const headers = { 'content-type':'application/json', 'cache-control':'no-store', 'Access-Control-Allow-Origin':'*' };
 const json = (body, status=200) => new Response(JSON.stringify(body), { status, headers });
@@ -51,6 +51,8 @@ export class ScheduleHub {
         return json({error:'Times must be half-hour intervals within the selected week.'},400);
       try { new Intl.DateTimeFormat('en',{timeZone:timezone}).format(); if(typeof timezone!=='string')throw new Error(); }
       catch { return json({error:'Choose a valid time zone.'},400); }
+      if(intervals.some(([s,e])=>s!==instantAt(dateAt(s,'America/New_York'),20*60,'America/New_York')||e!==s+6*HALF_HOUR))
+        return json({error:'Choose the full 8–11 PM Eastern slot.'},400);
       // The durable object serializes requests. A transaction makes the revision
       // check, interval replacement and idempotency record one durable operation.
       return await this.ctx.storage.transaction(async storage => {

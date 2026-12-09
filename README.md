@@ -42,16 +42,15 @@ Matchup win rates and sample sizes remain visible; tapping an answer locks it in
 Open **Schedule** to see **Group overlap** and today’s available players immediately.
 Choose **My availability** and your existing roster name to mark the times you are
 free. On phones and desktop, tap anywhere on a day panel to toggle **8–11 PM**
-in the selected time zone. Each day is one evening block. Group overlap shows **x/5 free** and turns a day green at five or more players
-free throughout the evening. Selecting a day lists available players, with times
-for partial availability. The default two-week view advances in 14-day increments; a month calendar
+in Eastern Time (America/New_York), including daylight-saving changes. Each day is one evening block. Group overlap shows **x/5 free** and turns a day green at five or more players
+free throughout the evening. Selecting a day lists players available for the entire slot. The default two-week view advances in 14-day increments; a month calendar
 shows the same saved data.
-**Custom time** supports other ranges.
+Availability is yes or no for the full slot; custom and partial times are not accepted.
 Changes save automatically to a separate Cloudflare Durable Object and other
 open schedules refresh every ten seconds. A green checkmark marks each player
 who has responded for dates in the current view.
 
-The scheduler remembers your identity and time zone on your device. Dated UTC
+The scheduler remembers your identity on your device; the shared play window uses Eastern Time. Dated UTC
 intervals preserve times across zones and daylight-saving changes. A missing response is
 distinct from an entered response. Undo, local recovery of unsaved edits,
 and explicit conflict resolution protect edits when a connection fails or two
