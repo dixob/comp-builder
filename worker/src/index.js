@@ -1,4 +1,5 @@
 import { createScorer, SCORING_SOURCE_SHA } from './scoring.generated.mjs';
+export { ScheduleHub } from './scheduler.mjs';
 
 // Comp Builder API — Cloudflare Worker.
 //
@@ -419,6 +420,16 @@ async function refresh(env) {
     // the preceding day to accommodate late-arriving match data.
     let pages = 0;
     const roster = state.config.riotIds;
+    // Queue the whole roster before the four-request batch starts. Previously
+    // untouched accounts still looked complete, so no alarm finished the sweep.
+    for (const {riotId} of roster) {
+      const d = i.discovery[riotId];
+      if (!d.scan && (!d.coveredThrough || now-d.coveredThrough*1000>=DEBOUNCE_MS)) {
+        const full = !d.lastFullScan || now-d.lastFullScan>7*86400000;
+        d.scan = {start:0,end:Math.floor(now/1000),full,
+          since:Math.max(Math.floor(SEASON_START/1000),full?0:(d.coveredThrough||0)-86400)};
+      }
+    }
     const startIndex = i.discoveryIndex || 0;
     for (let offset = 0; offset < roster.length; offset++) {
       const index = (startIndex + offset) % roster.length;
@@ -1261,6 +1272,8 @@ export default {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     try {
+      if (url.pathname === '/schedule')
+        return await env.SCHEDULE.get(env.SCHEDULE.idFromName('main')).fetch(req);
       if (['/data', '/refresh', '/seed', '/evaluation', '/'].includes(url.pathname))
         return await stateOwner(env).fetch(req);
       if (url.pathname === "/chat" && req.method === "POST") return await chat(env, req);
@@ -1281,8 +1294,9 @@ export default {
     }
   },
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(stateOwner(env).fetch(new Request("https://state.internal/__meta", { method: "POST" })).then(r => {
-      if (!r.ok) throw new Error(`Meta refresh failed (${r.status})`);
+    const path = _event.cron === '*/15 * * * *' ? '/refresh' : '/__meta';
+    ctx.waitUntil(stateOwner(env).fetch(new Request('https://state.internal'+path, { method: "POST" })).then(r => {
+      if (!r.ok) throw new Error(`Scheduled ${path} failed (${r.status})`);
     }));
   },
 };

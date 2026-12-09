@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {Scheduler} from '../static/scheduler.mjs';
+import {weekBounds,HALF_HOUR} from '../static/scheduler-core.mjs';
+const roster=JSON.parse(fs.readFileSync(new URL('../data/players.json',import.meta.url))).players.map(p=>p.riotId);
+function setup(t) {
+  globalThis.window={addEventListener(){}};
+  globalThis.document={addEventListener(){},hidden:false};
+  t.after(()=>{delete globalThis.window;delete globalThis.document;});
+  const s=new Scheduler({roster,url:'https://schedule.local'});
+  s.render=()=>{};s.backup=()=>{};s.ready=true;s.who=roster[0];
+  s.records[roster[0]]={version:0,intervals:[],responses:[]};s.resetDraft();
+  const [start,end]=weekBounds(s.week,s.zone);
+  t.after(()=>clearTimeout(s.saveTimer));
+  return {s,start,end};
+}
+function mark(s,start,end) {s.draft={...s.draft,intervals:[[start,start+4*HALF_HOUR]],answered:true};s.generation++;s.dirty=true;}
+const receipt=(s,payload,version=payload.version+1)=>({version,intervals:payload.intervals,responses:[[payload.start,payload.end]],updatedAt:new Date().toISOString()});
+
+test('edits made during an in-flight save remain dirty for the next revision',async t=>{
+  const {s,start,end}=setup(t);mark(s,start,end);
+  let resolve,body;s.request=async options=>{body=JSON.parse(options.body);return new Promise(r=>resolve=r);};
+  const pending=s.save();
+  s.draft.intervals.push([start+8*HALF_HOUR,start+10*HALF_HOUR]);s.generation++;
+  resolve({ok:true,status:200,data:{record:receipt(s,body)}});await pending;
+  assert.equal(s.dirty,true);assert.equal(s.draft.version,1);assert.equal(s.draft.intervals.length,2);
+});
+
+test('network retry reuses the exact operation ID instead of duplicating a save',async t=>{
+  const {s,start,end}=setup(t);mark(s,start,end);const bodies=[];
+  s.request=async options=>{bodies.push(JSON.parse(options.body));if(bodies.length===1)throw new Error('lost response');return {ok:true,status:200,data:{record:receipt(s,bodies[1]),replayed:true}};};
+  await s.save();assert.equal(s.dirty,true);assert.match(s.error,/Not saved/);
+  await s.save();assert.deepEqual(bodies[0],bodies[1]);assert.equal(s.dirty,false);
+});
+
+test('conflict retains local edits until the user chooses a version',async t=>{
+  const {s,start,end}=setup(t);mark(s,start,end);const intervals=structuredClone(s.draft.intervals);
+  const record={version:2,intervals:[],responses:[[start,end]]};
+  s.request=async()=>({ok:false,status:409,data:{record}});
+  await s.save();assert.equal(s.dirty,true);assert.deepEqual(s.draft.intervals,intervals);assert.deepEqual(s.conflict,record);
+  await s.action('reload');assert.equal(s.dirty,false);assert.equal(s.draft.version,2);assert.deepEqual(s.draft.intervals,[]);
+});
+
+test('retry detects a later device edit after an earlier successful but lost response',async t=>{
+  const {s,start,end}=setup(t);mark(s,start,end);
+  s.request=async options=>({ok:true,status:200,data:{replayed:true,record:receipt(s,JSON.parse(options.body),3)}});
+  await s.save();assert.equal(s.conflict.version,3);assert.equal(s.dirty,true);
+});
+
+test('a late poll cannot replace edits that began while the request was in flight',async t=>{
+  const {s,start,end}=setup(t);let resolve;
+  s.request=async()=>new Promise(r=>resolve=r);
+  const pending=s.load();mark(s,start,end);
+  resolve({ok:true,status:200,data:{roster,records:Object.fromEntries(roster.map(id=>[id,{version:0,intervals:[],responses:[]}]))}});
+  await pending;assert.equal(s.draft.intervals.length,1);assert.equal(s.dirty,true);
+});

@@ -37,6 +37,31 @@ draft — hover a dot for the event behind it. Each enemy pick also gets a
 score when all five picks are set, or by slot score while the draft is incomplete.
 Matchup win rates and sample sizes remain visible; tapping an answer locks it in.
 
+## Shared availability
+
+Open **Schedule**, choose your existing roster name, and mark the times you are
+free. Desktop supports calendar painting; phones use day/start/end controls.
+Changes save automatically to a separate Cloudflare Durable Object and other
+open schedules refresh every ten seconds. The default recommendation needs five
+of the same players for a continuous two-hour session; both values are adjustable.
+
+The scheduler remembers your identity and time zone on your device. Dated UTC
+intervals preserve times across zones and daylight-saving changes. **Copy last
+week** copies local wall-clock times only when requested. A missing response is
+distinct from **Unavailable this week**. Undo, local recovery of unsaved edits,
+and explicit conflict resolution protect edits when a connection fails or two
+devices update the same player.
+
+This is a trusted-group name picker, not authentication: anyone with the app link
+can view the schedule and select a roster name. Do not put private calendar
+details in it. `/schedule` only accepts registered roster identities and bounded
+half-hour intervals; it never accepts or exposes Riot credentials.
+
+Deploy the worker with the `SCHEDULE` binding and `v3` SQLite migration before
+publishing the frontend. No seed replacement is needed. The storage retains a
+bounded window (six weeks back through fourteen weeks ahead) on each player's
+next update. Scheduler data is separate from match-history seeds and refreshes.
+
 ## Refreshing the data
 
 ```
@@ -54,7 +79,8 @@ The site can instead load from a free-tier Cloudflare Worker that refreshes
 incrementally — a **Refresh** button appears in the header and resumes
 persisted match discovery and ingestion. A single Durable Object owns the
 history; pending work continues in bounded batches, including background
-alarms. OP.GG meta and Data Dragon names refresh on a daily cron. The static
+alarms. Player-history sweeps start every 15 minutes and queue the whole roster
+before processing bounded batches. OP.GG meta and Data Dragon names refresh on a daily cron. The static
 `data/*.json` files remain the fallback whenever the worker is unreachable.
 
 One-time deploy (needs a Riot **Personal** API key — dev keys expire daily):

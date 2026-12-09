@@ -5,9 +5,9 @@ compatibility_date = "2026-08-01"
 [build]
 command = "python3 ../scripts/build_worker_scoring.py --check"
 
-# Daily meta (OP.GG) + Data Dragon refresh, 09:00 UTC
+# Daily meta at 09:00 UTC; bounded player-history sweeps every 15 minutes.
 [triggers]
-crons = ["0 9 * * *"]
+crons = ["0 9 * * *", "*/15 * * * *"]
 
 # Workers AI (free daily allocation) powers the mascot chat (POST /chat).
 [ai]
@@ -37,3 +37,12 @@ class_name = "StateHub"
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["StateHub"]
+
+# Shared availability is isolated from Riot history refreshes.
+[[durable_objects.bindings]]
+name = "SCHEDULE"
+class_name = "ScheduleHub"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["ScheduleHub"]

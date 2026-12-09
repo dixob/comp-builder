@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Comp Builder</title>
 <link rel="icon" type="image/svg+xml" href="static/logo-chibi.svg">
+<link rel="stylesheet" href="static/scheduler.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -1987,9 +1988,11 @@ const gamesControl = sfx => `<div class="mfloor">
 // width, survive role locks, and stop crowding the comps tab strip.
 const PAGE_TITLE = { profiles: "Player profiles", history: "Match history",
   board: "Leaderboard", bans: "Wall of Shame" };
-let page = "builder";
+let page = typeof location !== "undefined" && new URLSearchParams(location.search).get("page") === "schedule" ? "schedule" : "builder";
+let schedulerModule, schedulerLoad;
 
 const pageNav = () => `<nav class="tabs page-tabs">
+    <button data-page="schedule" class="${page === "schedule" ? "active" : ""}">Schedule</button>
     <button data-page="builder" class="${page === "builder" ? "active" : ""}">Builder</button>
     <button data-page="profiles" class="${page === "profiles" ? "active" : ""}" title="Pseudo op.gg: per-player profiles — ranks, roles, champion stats, duos, recent games">Profiles</button>
     <button data-page="history" class="${page === "history" ? "active" : ""}" title="Every game where one whole team was our five registered accounts — the group's shared match history, with full scoreboards">Match history</button>
@@ -2021,6 +2024,22 @@ function setPage(p) {
 }
 
 function render() {
+  if (page === "schedule") {
+    document.body.classList.remove("nightmare");
+    setHaunt(false);
+    $("#app").innerHTML = `${pageNav()}<div id="schedulePane"><p class="hint">Loading shared availability…</p></div>`;
+    wirePageNav();
+    schedulerLoad ||= import('./static/scheduler.mjs');
+    schedulerLoad.then(module => {
+      schedulerModule = module;
+      if (page === "schedule") module.mountScheduler($("#schedulePane"), {roster:D.players.map(p=>p.riotId),url:WORKER_URL});
+    }).catch(() => {
+      schedulerLoad = null;
+      if (page === "schedule") $("#schedulePane").innerHTML = '<p class="hint">Could not load the scheduler. Reload the page to retry.</p>';
+    });
+    return;
+  }
+  schedulerModule?.unmountScheduler();
   if (page !== "builder") {
     // the nightmare haunts the worst-comps tab — it doesn't follow you here
     document.body.classList.remove("nightmare");

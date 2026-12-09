@@ -10,6 +10,7 @@ const players = JSON.parse(fs.readFileSync(new URL('tests/fixtures/historical-pl
 const match = JSON.parse(fs.readFileSync(new URL('tests/fixtures/recorded-flex-match.json', root)));
 const ids = JSON.parse(fs.readFileSync(new URL('tests/fixtures/recorded-match-ids.json', root)));
 const source = fs.readFileSync(new URL('worker/src/index.js', root), 'utf8')
+  .replace("'./scheduler.mjs'",JSON.stringify(new URL('worker/src/scheduler.mjs',root).href))
   .replace("'./scoring.generated.mjs'",JSON.stringify(new URL('worker/src/scoring.generated.mjs',root).href));
 const { StateHub, DraftHub, default: worker, compactMatch, matchExclusion, initializeHistory,
   rebuildHistory, expireHistory, historyStatus } = await import('data:text/javascript;base64,' +
@@ -61,6 +62,27 @@ function completeDiscovery(state) {
     d.coveredThrough = Math.floor(Date.now()/1000); d.lastFullScan = Date.now(); d.scan = null;
   }
 }
+
+test('a fresh scheduled sweep queues all stale accounts and drains bounded batches', async t => {
+  const state=seed();completeDiscovery(state);
+  for(const d of Object.values(state.ingest.discovery)) d.coveredThrough-=86400;
+  state.ingest.profilePending=[];
+  const {hub,env,stored}=harness(state), calls=[];
+  t.mock.method(globalThis,'fetch',async input=>{calls.push(String(input));return response([]);});
+  const tasks=[];
+  await worker.scheduled({cron:'*/15 * * * *'},env,{waitUntil(p){tasks.push(p);}});
+  await Promise.all(tasks);
+  let saved=await hub.readSnapshot();
+  assert.equal(calls.length,4);
+  assert.equal(Object.values(saved.ingest.discovery).filter(d=>d.scan).length,state.config.riotIds.length-4);
+  assert(stored.has('alarm'));
+  for(let n=0;n<4&&Object.values(saved.ingest.discovery).some(d=>d.scan);n++) {
+    await hub.alarm();saved=await hub.readSnapshot();
+  }
+  assert.equal(Object.values(saved.ingest.discovery).filter(d=>d.scan).length,0);
+  assert.equal(calls.length,state.config.riotIds.length);
+  assert(historyStatus(saved).complete);
+});
 
 test('season migration rebuilds once and excludes solo, old flex and remakes', () => {
   const state = seed();
