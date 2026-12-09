@@ -125,3 +125,16 @@ No identity means read-only inspection. A 390 px browser check verified enabling
 a second-week day, automatic saving, the matching available-player list, reload
 persistence, and disabling it again. All writes used isolated local storage.
 Automated suite: **110 passed, 0 failed**.
+
+## Selected-date player status
+
+Replaced the period-wide response checkmarks with availability for the selected
+date. The heading names that date; each player shows “✓ Available” for the full
+8–11 PM Eastern slot or “Not marked”. Weekly response metadata does not imply
+availability on other dates. The selected date remains stable during refresh.
+
+A 390 px browser check verified December 11 and 12 showed different player
+statuses, and selecting December 18 in month view showed only that date's
+available player. Test writes used the isolated local ScheduleHub.
+Automated suite: **111 passed, 0 failed**, including a regression check that
+weekly response metadata cannot mark another evening available.

@@ -181,3 +181,16 @@ test('group day selection is read-only without a player in either view',t=>{
   const {s}=setup(t),date=addDays(s.week,3);s.who='';
   for(const view of ['week','month']){s.view=view;s.selectGroupDay(date);assert.equal(s.dirty,false);}
 });
+
+
+test('player status is specific to the selected evening, regardless of weekly response coverage',t=>{
+  const {s,start,end}=setup(t);const date=addDays(s.week,3),[a,b]=s.eveningBounds(date);
+  s.records[roster[0]]={version:1,intervals:[[a,b]],responses:[[start,end]]};
+  s.records[roster[1]]={version:1,intervals:[],responses:[[start,end]]};
+  s.highlight={start:a,end:b};let html=s.dateStatusHTML();
+  assert.match(html,/1 available/);assert.equal((html.match(/✓ Available/g)||[]).length,1);
+  assert.equal((html.match(/Not marked/g)||[]).length,roster.length-1);assert.doesNotMatch(html,/>[^<]*responded/i);
+  const [c,d]=s.eveningBounds(addDays(date,1));s.highlight={start:c,end:d};html=s.dateStatusHTML();
+  assert.match(html,/0 available/);assert.doesNotMatch(html,/✓ Available/);
+  assert.equal((html.match(/Not marked/g)||[]).length,roster.length);
+});

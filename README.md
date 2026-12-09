@@ -49,8 +49,9 @@ you tap a date to toggle your own availability directly from Group overlap;
 selected dates show **✓ You**. Without a player selected, dates only show the group.
 Availability is yes or no for the full slot; custom and partial times are not accepted.
 Changes save automatically to a separate Cloudflare Durable Object and other
-open schedules refresh every ten seconds. A green checkmark marks each player
-who has responded for dates in the current view.
+open schedules refresh every ten seconds. The player list is specific to the selected date: **✓ Available** means free
+for that evening; **Not marked** means no availability is saved for it. Marking
+one day never implies a response for other days.
 
 The scheduler remembers your identity on your device; the shared play window uses Eastern Time. Dated UTC
 intervals preserve times across zones and daylight-saving changes. A missing response is

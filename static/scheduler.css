@@ -82,7 +82,7 @@
 .sched-available ul {display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0}
 .sched-available li {display:flex;flex-direction:column;gap:4px;background:var(--layer-2);border:1px solid var(--outline);border-radius:8px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
 .sched-available small {font-size:11px;color:var(--text-secondary)}
-.sched-person span.sched-responded {color:#22c55e;font-size:20px;font-weight:700}
+.sched-person span.sched-responded {color:#22c55e;font-size:12px;font-weight:700}
 .sched-pending {opacity:.4}
 .sched-navigation {flex:1}
 .sched-weekday {text-align:center;font-size:12px;color:var(--text-secondary);padding:4px 0}

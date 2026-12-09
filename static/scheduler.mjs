@@ -1,5 +1,5 @@
 import { HALF_HOUR, DAY, dateAt, addDays, weekOf, weekBounds, daySlots, mergeIntervals,
-  clipIntervals, replaceRange, covers, responseState } from './scheduler-core.mjs';
+  clipIntervals, replaceRange, covers } from './scheduler-core.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = { get(key) { try { return localStorage.getItem(key); } catch { return null; } },
@@ -61,7 +61,7 @@ export class Scheduler {
       if(!this.roster.includes(this.who))this.who='';
       this.ready=true; this.error=''; this.status='';
       if(first||oldVersion!==this.record().version) {
-        const openForm=this.form;this.resetDraft();this.form=openForm;
+        const openForm=this.form,selectedDay=this.highlight;this.resetDraft();this.form=openForm;this.highlight=selectedDay;
       }
       if(first){this.recover();if(this.mode==='group')this.selectDefaultDay();}
       if(first||old!==JSON.stringify(this.records)||this.loadFailed){
@@ -139,9 +139,7 @@ export class Scheduler {
     const focus=document.activeElement?.closest('[data-focus]')?.dataset.focus;
     const dates=this.view==='month'?this.monthDates():Array.from({length:14},(_,i)=>addDays(this.period,i));
     const records=this.displayedRecords();
-    const responseStart=this.view==='month'?daySlots(this.month,this.zone)[0]:weekBounds(this.period,this.zone)[0],responseEnd=this.view==='month'?daySlots(this.shiftMonth(1),this.zone)[0]:weekBounds(addDays(this.period,7),this.zone)[1];
-    const states=this.roster.map(id=>responseState(records[id],responseStart,responseEnd));
-    const responded=states.filter(s=>s!=='unknown').length;
+    if(this.ready&&(!this.highlight||!dates.includes(dateAt(this.highlight.start,this.zone))))this.selectDefaultDay();
     const monthView=this.view==='month', locked=this.dirty||this.saving;
     root.innerHTML=`<div class="sched"><header class="sched-title"><div><h1>When can we play?</h1><p class="dim">Pick your name, then tap the days you can play.</p></div><button class="btn ghost" data-action="share">Copy schedule link</button></header>
       <div class="sched-week"><div class="sched-row sched-navigation">
@@ -162,7 +160,7 @@ export class Scheduler {
 
       ${this.mode==='mine'?`<p class="sched-legend">8–11 PM ${esc(this.zoneLabel())}. Changes save automatically.</p>`:''}
       <p class="sched-detail" role="status" aria-live="polite">${esc(this.detail)}</p>
-      </section><aside class="sched-aside"><section class="sched-responses"><h2>${responded}/${this.roster.length} responded</h2>${this.roster.map((id,i)=>`<div class="sched-person"><span>${esc(shortName(id))}${id===this.who?' · you':''}</span><span class="${states[i]!=='unknown'?'sched-responded':'sched-pending'}" role="img" aria-label="${states[i]!=='unknown'?'Responded':'Not answered'}">${states[i]!=='unknown'?'✓':'—'}</span></div>`).join('')}</section></aside></div></div>`;
+      </section><aside class="sched-aside">${this.dateStatusHTML(records)}</aside></div></div>`;
     this.bind();
     if(focus)root.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
   }
@@ -184,6 +182,14 @@ export class Scheduler {
     const [start,end]=weekBounds(weekOf(this.eveningBounds(date)[0],this.zone),this.zone);
     return this.canEdit()&&end<=Date.now()+98*DAY&&start>=Date.now()-42*DAY&&
       (!(this.dirty||this.saving)||(date>=this.week&&date<addDays(this.week,7)));
+  }
+  dateStatusHTML(records=this.displayedRecords()) {
+    if(!this.highlight)return '';
+    const {start,end}=this.highlight,available=this.roster.filter(id=>covers(records[id]?.intervals||[],start,end));
+    return `<section class="sched-responses" aria-label="Player availability for selected date" aria-live="polite"><h2>${esc(this.labelDay(dateAt(start,this.zone),true))}</h2><p class="hint">${available.length} available · 8–11 PM ET</p>${this.roster.map(id=>{
+      const free=available.includes(id);
+      return `<div class="sched-person"><span>${esc(shortName(id))}${id===this.who?' · you':''}</span><span class="${free?'sched-responded':'sched-pending'}">${free?'✓ Available':'Not marked'}</span></div>`;
+    }).join('')}</section>`;
   }
   playersHTML() {
     if(!this.highlight)return '<p class="hint sched-player-prompt">Select a day to see available players.</p>';
@@ -223,6 +229,7 @@ export class Scheduler {
     if(week!==this.week){this.week=week;this.resetDraft();}
     const selected=covers(this.draft.intervals,start,end);
     this.edit(replaceRange(this.draft.intervals,start,end,selected?[]:[[start,end]]));
+    this.highlight={start,end};this.showDetail(start,end);this.render();
   }
   bind() {
     const root=this.element;
