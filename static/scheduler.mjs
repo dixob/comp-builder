@@ -143,13 +143,17 @@ export class Scheduler {
     if(this.ready&&(!this.highlight||!dates.includes(dateAt(this.highlight.start,this.zone))))this.selectDefaultDay();
     const monthView=this.view==='month', locked=this.dirty||this.saving;
     root.innerHTML=`<div class="sched"><header class="sched-title"><div><h1>When can we play?</h1><p class="dim">Pick your name, then tap the days you can play.</p></div></header>
-      <div class="sched-week"><div class="sched-row sched-navigation">
-        <button class="btn ghost" data-action="previous" ${locked||!this.canNavigate(-1)?'disabled':''}>← ${monthView?'Previous month':'Previous 2 weeks'}</button>
+      <div class="sched-week">
+        <div class="sched-month-heading">
         <strong>${monthView?esc(new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(this.month+'T12:00:00Z'))):esc(this.labelDay(this.period))+' – '+esc(this.labelDay(addDays(this.period,13)))}</strong>
-        <button class="btn ghost" data-action="next" ${locked||!this.canNavigate(1)?'disabled':''}>${monthView?'Next month':'Next 2 weeks'} →</button>
+          <span class="hint">Times in ${esc(this.zoneLabel())}</span>
+        </div>
+        <div class="sched-navigation" role="group" aria-label="Calendar navigation">
+        <button class="btn ghost" data-action="previous" ${locked||!this.canNavigate(-1)?'disabled':''}>${monthView?'Last month':'Previous 2 weeks'}</button>
         <button class="btn ghost" data-action="today" ${locked?'disabled':''}>${monthView?'This month':'Current 2 weeks'}</button>
-
-      </div><span class="hint">Times in ${esc(this.zoneLabel())}</span></div>
+        <button class="btn ghost" data-action="next" ${locked||!this.canNavigate(1)?'disabled':''}>${monthView?'Next month':'Next 2 weeks'}</button>
+        </div>
+      </div>
       <div class="sched-identity"><label><span>${this.who?'Editing as':'I am'}</span><select data-control="who" data-focus="who" ${locked||!this.ready?'disabled':''}>${option('','Pick your name',this.who)}${this.roster.map(id=>option(id,id,this.who)).join('')}</select></label><span class="sched-status" role="status" aria-live="polite">${esc(this.status)}</span></div>
       ${this.error?`<div class="sched-error" role="alert">${esc(this.error)} ${this.conflict?'<button class="btn" data-action="reload">Use shared version</button><button class="btn" data-action="overwrite">Keep my changes</button>':`<button class="btn" data-action="retry" ${this.saving?'disabled':''}>Retry</button>`}</div>`:''}
       <div class="sched-layout ${monthView?'sched-month-layout':''}"><section class="sched-editor" aria-label="Availability calendar"><div class="sched-toolbar"><strong>Group availability</strong><span class="hint">8–11 PM ${esc(this.zoneLabel())}</span></div>

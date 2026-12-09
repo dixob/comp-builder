@@ -84,7 +84,10 @@
 .sched-available small {font-size:11px;color:var(--text-secondary)}
 .sched-person span.sched-responded {color:#22c55e;font-size:12px;font-weight:700}
 .sched-pending {opacity:.4}
-.sched-navigation {flex:1}
+.sched-week {display:grid;justify-content:stretch}
+.sched-month-heading {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.sched-navigation {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;max-width:420px}
+.sched-navigation .btn {width:100%;min-width:0;height:auto;min-height:44px;padding:6px 2px}
 .sched-weekday {text-align:center;font-size:12px;color:var(--text-secondary);padding:4px 0}
 .sched-month .sched-day {min-height:110px;padding:8px 2px;gap:5px}
 .sched-month .sched-day strong {font-size:22px}
@@ -98,10 +101,8 @@
  .sched-month .sched-day strong{font-size:18px}
  .sched-month .sched-block-state,.sched-month .sched-count{font-size:10px}
  .sched-month .sched-day small{font-size:8px}
- .sched-week .sched-navigation{flex:1 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
- .sched-navigation .btn{min-width:0;padding:6px 3px;font-size:12px;white-space:normal}
- .sched-navigation>strong{order:-1;grid-column:1/-1;font-size:16px;padding-bottom:8px}
- .sched-navigation .tabs{width:100%;margin-top:8px}
+ .sched-month-heading strong{font-size:16px}
+ .sched-navigation .btn{font-size:12px}
 }
 
 .sched-week-label {grid-column:1/-1;font-size:12px;color:var(--text-secondary);padding:10px 0 2px}
