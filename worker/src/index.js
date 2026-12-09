@@ -411,7 +411,8 @@ async function refresh(env) {
     await saveState(env, state);
     return json({ added: 0, remaining: 0, debounced: true, history: status, lastRefresh: state.lastRefresh });
   }
-  const region = REGION_OF[state.config.platform];
+  const platform = state.config.platform;
+  const region = REGION_OF[platform];
   i.lastAttempt = new Date(now).toISOString(); i.error = null; i.retryAt = 0;
   let added = 0, fetched = 0;
   try {

@@ -84,6 +84,22 @@ test('a fresh scheduled sweep queues all stale accounts and drains bounded batch
   assert(historyStatus(saved).complete);
 });
 
+test('profile refresh uses the configured platform and completes the mastery queue', async t => {
+  const state=seed();completeDiscovery(state);
+  const player=players.players[0];state.ingest.profilePending=[player.riotId];
+  const {hub}=harness(state), hosts=[];
+  t.mock.method(globalThis,'fetch',async input=>{
+    const url=new URL(input);hosts.push(url.hostname);
+    if(url.pathname.includes('champion-masteries'))return response(player.mastery.map(m=>({championId:m.championId,championLevel:m.level,championPoints:m.points})));
+    return response([]);
+  });
+  const result=await (await hub.fetch(request('/refresh'))).json();
+  const saved=await hub.readSnapshot();
+  assert.deepEqual(hosts,[state.config.platform+'.api.riotgames.com',state.config.platform+'.api.riotgames.com']);
+  assert.equal(result.history.error,null);assert.equal(saved.ingest.profilePending.length,0);
+  assert.deepEqual(saved.players[player.riotId].mastery,player.mastery);
+});
+
 test('season migration rebuilds once and excludes solo, old flex and remakes', () => {
   const state = seed();
   for (const [id, patch] of Object.entries({solo:{queueId:420}, old:{gameStartTimestamp:1}, remake:{gameDuration:299}})) {
