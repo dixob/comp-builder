@@ -31,7 +31,7 @@
 .sched-day.sched-selected {background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .sched-day.sched-partial {border-color:var(--accent);background:var(--accent-dim)}
 .sched-day.sched-heat {background:color-mix(in srgb,var(--accent) var(--heat),var(--layer-2))}
-.sched-day.sched-highlight {outline:2px solid var(--positive);outline-offset:-3px}
+.sched-day.sched-highlight {outline:2px solid var(--accent);outline-offset:-3px}
 .sched-day:disabled {opacity:.4;cursor:default}
 .sched-block-time {font-size:11px;font-weight:400;white-space:nowrap}
 .sched-block-state {font-size:11px;line-height:1.3}
@@ -74,3 +74,33 @@
 @media(max-width:1056px) {.sched-layout{grid-template-columns:minmax(0,1fr) 240px;gap:16px}.sched-editor{padding:16px}}
 @media(max-width:840px) {.sched-layout{grid-template-columns:1fr}.sched-aside{grid-template-columns:1fr 1fr}.sched-responses{border:0;padding:0}}
 @media(max-width:600px) {.sched-calendar{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.sched-day{min-height:144px;padding:12px 2px;gap:6px}.sched-day strong{font-size:24px}.sched-aside{grid-template-columns:1fr}.sched-status{margin-left:0;width:100%}.sched-editor{padding:16px}.sched .btn,.sched select,.sched .tabs button{min-height:44px}.sched select{font-size:16px}.sched-week>label{width:100%}.sched-week>label select{flex:1;min-width:0}.sched-identity label{width:100%}.sched-identity select{width:100%}.sched-form{grid-template-columns:1fr 1fr;padding:12px}.sched-form label:first-child{grid-column:1/-1}.sched-form select{font-size:16px}.sched-title>.btn{font-size:12px}.sched-actions .btn{font-size:12px}.sched-week strong{font-size:12px}.sched-week .sched-row{gap:4px}}
+
+.sched-status:empty {display:none}
+.sched-day.sched-ready {background:#14532d;border-color:#4ade80;color:#fff}
+.sched-count {font-size:11px}
+.sched-available {margin-top:20px;padding-top:16px;border-top:1px solid var(--outline-variant)}
+.sched-available ul {display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0}
+.sched-available li {display:flex;flex-direction:column;gap:4px;background:var(--layer-2);border:1px solid var(--outline);border-radius:8px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
+.sched-available small {font-size:11px;color:var(--text-secondary)}
+.sched-person span.sched-responded {color:#22c55e;font-size:20px;font-weight:700}
+.sched-pending {opacity:.4}
+.sched-navigation {flex:1}
+.sched-weekday {text-align:center;font-size:12px;color:var(--text-secondary);padding:4px 0}
+.sched-month .sched-day {min-height:110px;padding:8px 2px;gap:5px}
+.sched-month .sched-day strong {font-size:22px}
+.sched-month .sched-block-time {display:none}
+.sched-outside {opacity:.45}
+.sched-month .sched-day.sched-outside:disabled {opacity:.25}
+@media(max-width:840px) {.sched-aside{grid-template-columns:1fr}.sched-responses{max-width:480px}}
+@media(max-width:600px) {
+ .sched-calendar.sched-month{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-left:-10px;margin-right:-10px}
+ .sched-month .sched-day{min-height:82px;border-radius:6px;gap:4px}
+ .sched-month .sched-day strong{font-size:18px}
+ .sched-month .sched-block-state,.sched-month .sched-count{font-size:10px}
+ .sched-month .sched-day small{font-size:8px}
+ .sched-navigation{justify-content:space-between}
+ .sched-navigation>strong{order:-1;flex-basis:100%;font-size:16px;padding-bottom:8px}
+ .sched-navigation .tabs{width:100%;margin-top:8px}
+}
+
+.sched-week-label {grid-column:1/-1;font-size:12px;color:var(--text-secondary);padding:10px 0 2px}

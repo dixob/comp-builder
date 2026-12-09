@@ -58,3 +58,36 @@ toggles, partial availability classification, and refreshed group details.
 Custom-time choices and stored intervals retain half-hour precision for backward
 compatibility. The primary calendar contains no half-hour panels. Backend schema
 and worker deployment are unchanged by this UI revision.
+
+## Follow-up: two-week and month calendar
+
+The subsequent UI revision replaces recommendations and verbose response text
+with available-player chips, x/5 free counts, green panels at five full-evening
+players, and green response checkmarks. The duplicate saved-time list and idle
+sharing message are removed. Default navigation shows 14 days and advances 14
+days; month navigation handles year boundaries. Custom time now replaces a day's
+range and offers Clear day, so the removed review list is unnecessary.
+
+Automated regression suite: **107 passed, 0 failed**. Added coverage for Monday-
+first month alignment, leap years, six-row months, saving different weeks without
+overwriting earlier weeks, partial-versus-full five-player readiness, two-week
+navigation, and replacing/clearing custom times.
+
+Browser checks on isolated local data verified:
+
+- Four additional roster selections plus an existing selection produced 5/5 free,
+  a green day, and the five matching player names in both calendar views.
+- Response checkmark computed color is green (rgb 34, 197, 94); ready-day background
+  is dark green (rgb 20, 83, 45). Selecting a day without five players does not make
+  it green.
+- December-to-January navigation, edits on January 8 and January 15, and persistence
+  of both dates when the second week saved.
+- Two-week mode showed 14 day panels; next navigation advanced January 11–24 to
+  January 25–February 7.
+- A custom 8–10 PM range appeared beside that player's name as partial availability.
+- Month and two-week layouts fit 390 px and 320 px viewports without body overflow.
+- Removed sections are absent, idle save status is empty, and browser error logs
+  contain no errors.
+
+These are agent-run acceptance scenarios, not physical-device testing or user
+sign-off. All test availability writes remained local.

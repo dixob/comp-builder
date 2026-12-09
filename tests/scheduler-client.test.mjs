@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Scheduler} from '../static/scheduler.mjs';
-import {weekBounds,HALF_HOUR,daySlots,addDays} from '../static/scheduler-core.mjs';
+import {weekBounds,HALF_HOUR,daySlots,addDays,replaceRange} from '../static/scheduler-core.mjs';
 const roster=JSON.parse(fs.readFileSync(new URL('../data/players.json',import.meta.url))).players.map(p=>p.riotId);
 function setup(t) {
   globalThis.window={addEventListener(){}};
@@ -97,10 +97,8 @@ test('evening overlap distinguishes full, partial, unavailable, and unanswered p
   s.records[roster[1]]={version:1,intervals:[[start,start+4*HALF_HOUR]],responses:[[start,end]]};
   s.records[roster[2]]={version:1,intervals:[],responses:[[start,end]]};
   s.showDetail(start,end);
-  assert.ok(s.detail.includes('Available throughout: '+roster[0].split('#')[0]));
-  assert.ok(s.detail.includes('Available part of the time: '+roster[1].split('#')[0]));
-  assert.ok(s.detail.includes('Unavailable: '+roster[2].split('#')[0]+'.'));
-  assert.ok(s.detail.includes('Not answered: '+roster[3].split('#')[0]));
+  assert.deepEqual(s.availablePlayers.map(p=>[p.id,p.partial]),[[roster[0],false],[roster[1],true]]);
+  assert.equal(s.detail,'');
   s.mode='group';const markup=s.calendarHTML([date],s.records);
   assert.match(markup,/1 available all evening, 1 available part of the evening/);
 });
@@ -118,10 +116,56 @@ test('shared refresh updates the selected evening detail along with the counts',
   const {s}=setup(t);const [start,end]=s.eveningBounds(addDays(s.week,3));
   s.mode='group';s.highlight={start,end};
   s.records[roster[1]]={version:1,intervals:[],responses:[[start,end]]};s.showDetail(start,end);
-  assert.ok(s.detail.includes('Unavailable: '+roster[1].split('#')[0]));
+  assert.equal(s.availablePlayers.length,0);
   const records=structuredClone(s.records);
   records[roster[1]]={version:2,intervals:[[start,end]],responses:[[start,end]]};
   s.request=async()=>({ok:true,status:200,data:{roster,records}});
-  await s.load();assert.ok(s.detail.includes('Available throughout: '+roster[1].split('#')[0]));
-  assert.ok(!s.detail.includes('Unavailable: '+roster[1].split('#')[0]));
+  await s.load();assert.deepEqual(s.availablePlayers.map(p=>p.id),[roster[1]]);
+  assert.equal(s.detail,'');
+});
+
+
+test('month calendar aligns Monday-first across year and leap-year boundaries',t=>{
+  const {s}=setup(t);s.view='month';s.month='2026-12-01';
+  assert.equal(s.monthDates()[0],'2026-11-30');assert.equal(s.monthDates().at(-1),'2027-01-03');
+  assert.equal(s.shiftMonth(1),'2027-01-01');assert.equal(s.shiftMonth(-1),'2026-11-01');
+  s.month='2028-02-01';assert.equal(s.monthDates().filter(d=>d.startsWith('2028-02')).length,29);
+  s.month='2027-05-01';assert.equal(s.monthDates().length,42);
+});
+
+test('month edits save by week and retain previously saved weeks',async t=>{
+  const {s}=setup(t);s.view='month';const first=addDays(s.week,10),second=addDays(s.week,17);
+  const bodies=[];
+  s.request=async options=>{const p=JSON.parse(options.body);bodies.push(p);const old=s.record();
+    return {ok:true,status:200,data:{record:{version:p.version+1,intervals:replaceRange(old.intervals,p.start,p.end,p.intervals),responses:replaceRange(old.responses,p.start,p.end,[[p.start,p.end]])}}};};
+  s.toggleDay(first);assert.equal(s.dirty,true);
+  const week=s.week;s.toggleDay(second);assert.equal(s.week,week);
+  await s.save();s.toggleDay(second);await s.save();
+  assert.deepEqual(s.record().intervals,[s.eveningBounds(first),s.eveningBounds(second)]);
+  assert.equal(bodies.length,2);assert.equal(bodies[1].version,1);
+});
+
+test('five-player readiness uses full-evening players and stays green above five',t=>{
+  const {s}=setup(t);s.mode='group';const date=addDays(s.week,10),[start,end]=s.eveningBounds(date);
+  for(const id of roster.slice(0,4))s.records[id]={intervals:[[start,end]],responses:[],version:1};
+  s.records[roster[4]]={intervals:[[start,start+4*HALF_HOUR]],responses:[],version:1};
+  let html=s.calendarHTML([date],s.records);assert.match(html,/4\/5 free/);assert.doesNotMatch(html,/sched-ready/);
+  s.records[roster[4]].intervals=[[start,end]];html=s.calendarHTML([date],s.records);assert.match(html,/5\/5 free/);assert.match(html,/sched-ready/);
+  s.records[roster[5]]={intervals:[[start,end]],responses:[],version:1};assert.match(s.calendarHTML([date],s.records),/6\/5 free/);
+});
+
+
+test('two-week navigation advances 14 days while edits retain the visible period',async t=>{
+  const {s}=setup(t);const initial=s.period;
+  await s.action('next');assert.equal(s.period,addDays(initial,14));assert.equal(s.week,s.period);
+  await s.action('previous');assert.equal(s.period,initial);
+  s.toggleDay(addDays(initial,10));assert.equal(s.period,initial);assert.equal(s.week,addDays(initial,7));
+});
+
+
+test('custom time replaces or clears a day without needing a separate saved-time list',t=>{
+  const {s}=setup(t);const date=addDays(s.week,3),[start,end]=s.eveningBounds(date),next=s.eveningBounds(addDays(date,1));
+  s.draft.intervals=[[start,end],next];s.setDayTime(date,start,start+4*HALF_HOUR);
+  assert.deepEqual(s.draft.intervals,[[start,start+4*HALF_HOUR],next]);
+  s.setDayTime(date,null,null);assert.deepEqual(s.draft.intervals,[next]);
 });

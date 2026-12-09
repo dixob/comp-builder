@@ -1,5 +1,5 @@
 import { HALF_HOUR, DAY, ZONES, parts, dateAt, addDays, weekOf, weekBounds, daySlots, mergeIntervals,
-  clipIntervals, replaceRange, covers, responseState, copyWeek, bestWindows } from './scheduler-core.mjs';
+  clipIntervals, replaceRange, covers, responseState } from './scheduler-core.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = { get(key) { try { return localStorage.getItem(key); } catch { return null; } },
@@ -19,12 +19,12 @@ export class Scheduler {
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
     this.zone = store.get('scheduleZone') || detected || 'America/New_York';
     try { parts(Date.now(),this.zone); } catch { this.zone='America/New_York'; }
-    this.week = weekOf(Date.now(),this.zone); this.who=store.get('schedulePlayer')||'';
+    this.week = weekOf(Date.now(),this.zone); this.period=this.week; this.who=store.get('schedulePlayer')||'';
     this.roster=roster; this.url=url; this.records={}; this.ready=false; this.loading=false;
-    this.mode='mine'; this.duration=4; this.minimum=Math.min(5,roster.length);
+    this.mode='mine'; this.view='week'; this.month=dateAt(Date.now(),this.zone).slice(0,7)+'-01';
     this.status='Loading shared availability…'; this.error=''; this.detail=''; this.form=null;
     this.draft=null; this.dirty=false; this.generation=0; this.saving=false; this.conflict=null;
-    this.flight=null; this.undo=null; this.results=[];
+    this.flight=null; this.undo=null;
     window.addEventListener('beforeunload', e => { if(this.dirty||this.saving) {e.preventDefault();e.returnValue='';} });
     window.addEventListener('online', () => { if(this.dirty&&!this.conflict)this.save(); else if(this.element?.isConnected)this.load(); });
     document.addEventListener('visibilitychange', () => { if(!document.hidden&&this.element?.isConnected)this.load(); });
@@ -41,7 +41,7 @@ export class Scheduler {
   resetDraft() {
     const [start,end]=this.bounds(), r=this.record();
     this.draft={intervals:clipIntervals(r.intervals,start,end),answered:covers(r.responses,start,end),version:r.version};
-    this.undo=null; this.form=null; this.detail=''; this.highlight=null;
+    this.undo=null; this.form=null; this.detail=''; this.highlight=null; this.availablePlayers=[];
   }
   async request(options={}) {
     const abort=new AbortController(), timeout=setTimeout(()=>abort.abort(),12000);
@@ -58,10 +58,10 @@ export class Scheduler {
       // A user can begin editing while a refresh is in flight.
       if(this.dirty||this.saving)return;
       const first=!this.ready, old=JSON.stringify(this.records), oldVersion=this.record().version;
-      this.roster=r.data.roster; this.minimum=Math.min(this.minimum,this.roster.length);
+      this.roster=r.data.roster;
       for(const id of this.roster) if((r.data.records[id]?.version||0)>=(this.records[id]?.version||0))this.records[id]=r.data.records[id]||blank();
       if(!this.roster.includes(this.who))this.who='';
-      this.ready=true; this.error=''; this.status='Shared with the group · updates every 10 seconds';
+      this.ready=true; this.error=''; this.status='';
       if(first||oldVersion!==this.record().version) {
         const openForm=this.form;this.resetDraft();this.form=openForm;
       }
@@ -79,7 +79,7 @@ export class Scheduler {
     try {
       const [start,end]=weekBounds(pending.week,pending.zone);
       if(!pending.intervals.every(x=>Array.isArray(x)&&x.length===2&&x.every(Number.isSafeInteger)&&x[0]>=start&&x[1]<=end&&x[0]<x[1]))return;
-      this.who=pending.who;this.week=pending.week;this.zone=pending.zone;
+      this.who=pending.who;this.week=pending.week;this.period=pending.week;this.zone=pending.zone;
       this.draft={intervals:pending.intervals,answered:pending.answered,version:pending.version};
       this.dirty=true;this.generation++;this.status='Recovered unsaved changes. Choose Retry to share them.';
       this.error='Your recovered changes are not shared yet.';
@@ -112,7 +112,7 @@ export class Scheduler {
       }
       this.records[this.who]=result.data.record;
       this.draft.version=result.data.record.version;
-      if(this.generation===this.flight.generation){this.dirty=false;store.remove('scheduleDraftV1');this.status='Saved · visible to everyone';}
+      if(this.generation===this.flight.generation){this.dirty=false;store.remove('scheduleDraftV1');this.status='Saved';}
       else this.backup();
       this.flight=null;
     } catch {this.error='Not saved. Your changes are kept on this device. Retry when you’re connected.';this.status='Not saved';}
@@ -136,68 +136,88 @@ export class Scheduler {
   render() {
     const root=this.element;if(!root?.isConnected)return;
     const focus=document.activeElement?.closest('[data-focus]')?.dataset.focus;
-    const customOpen=root.querySelector('.sched-custom')?.open||false;
-    const form=this.form;const [start,end]=this.bounds(), dates=Array.from({length:7},(_,i)=>addDays(this.week,i));
-    const records=this.displayedRecords(), states=this.roster.map(id=>responseState(records[id],start,end));
-    const responded=states.filter(s=>s==='available'||s==='unavailable').length;
-    const best=bestWindows(records,this.roster,start,end,this.duration*HALF_HOUR,this.minimum);this.results=best.results;
-    const locked=this.dirty||this.saving, zones=[...new Set([this.zone,...ZONES])];
+    const form=this.form;const dates=this.view==='month'?this.monthDates():Array.from({length:14},(_,i)=>addDays(this.period,i));
+    const records=this.displayedRecords();
+    const responseStart=this.view==='month'?daySlots(this.month,this.zone)[0]:weekBounds(this.period,this.zone)[0],responseEnd=this.view==='month'?daySlots(this.shiftMonth(1),this.zone)[0]:weekBounds(addDays(this.period,7),this.zone)[1];
+    const states=this.roster.map(id=>responseState(records[id],responseStart,responseEnd));
+    const responded=states.filter(s=>s!=='unknown').length;
+    const monthView=this.view==='month', locked=this.dirty||this.saving, zones=[...new Set([this.zone,...ZONES])];
     root.innerHTML=`<div class="sched"><header class="sched-title"><div><h1>When can we play?</h1><p class="dim">Pick your name, then tap the days you can play.</p></div><button class="btn ghost" data-action="share">Copy schedule link</button></header>
-      <div class="sched-week"><div class="sched-row"><button class="btn ghost" data-action="previous" aria-label="Previous week" ${locked||start<Date.now()-21*DAY?'disabled':''}>←</button><strong>${esc(this.labelDay(this.week))} – ${esc(this.labelDay(addDays(this.week,6)))}</strong><button class="btn ghost" data-action="next" aria-label="Next week" ${locked||end>Date.now()+77*DAY?'disabled':''}>→</button><button class="btn ghost" data-action="today" ${locked?'disabled':''}>This week</button></div><label>Times in <select data-control="zone" data-focus="zone" ${locked?'disabled':''}>${zones.map(z=>option(z,z.replaceAll('_',' '),this.zone)).join('')}</select></label></div>
+      <div class="sched-week"><div class="sched-row sched-navigation">
+        <button class="btn ghost" data-action="previous" ${locked||!this.canNavigate(-1)?'disabled':''}>← ${monthView?'Previous month':'Previous 2 weeks'}</button>
+        <strong>${monthView?esc(new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(this.month+'T12:00:00Z'))):esc(this.labelDay(this.period))+' – '+esc(this.labelDay(addDays(this.period,13)))}</strong>
+        <button class="btn ghost" data-action="next" ${locked||!this.canNavigate(1)?'disabled':''}>${monthView?'Next month':'Next 2 weeks'} →</button>
+        <button class="btn ghost" data-action="today" ${locked?'disabled':''}>${monthView?'This month':'Current 2 weeks'}</button>
+        <div class="tabs" role="group" aria-label="Calendar view"><button data-view="week" aria-pressed="${!monthView}" class="${!monthView?'active':''}" ${locked?'disabled':''}>2 weeks</button><button data-view="month" aria-pressed="${monthView}" class="${monthView?'active':''}" ${locked?'disabled':''}>Month calendar</button></div>
+      </div><label>Times in <select data-control="zone" data-focus="zone" ${locked?'disabled':''}>${zones.map(z=>option(z,z.replaceAll('_',' '),this.zone)).join('')}</select></label></div>
       <div class="sched-identity"><label><span>${this.who?'Editing as':'I am'}</span><select data-control="who" data-focus="who" ${locked||!this.ready?'disabled':''}>${option('','Pick your name',this.who)}${this.roster.map(id=>option(id,id,this.who)).join('')}</select></label><span class="sched-status" role="status" aria-live="polite">${esc(this.status)}</span></div>
       ${this.error?`<div class="sched-error" role="alert">${esc(this.error)} ${this.conflict?'<button class="btn" data-action="reload">Use shared version</button><button class="btn" data-action="overwrite">Keep my changes</button>':`<button class="btn" data-action="retry" ${this.saving?'disabled':''}>Retry</button>`}</div>`:''}
-      <div class="sched-layout"><section class="sched-editor" aria-label="Weekly availability"><div class="sched-toolbar"><div class="tabs" role="group" aria-label="Availability view"><button data-mode="mine" data-focus="mine" aria-pressed="${this.mode==='mine'}" class="${this.mode==='mine'?'active':''}">My availability</button><button data-mode="group" data-focus="group" aria-pressed="${this.mode==='group'}" class="${this.mode==='group'?'active':''}">Group overlap</button></div><span class="hint">Evenings · 8–11 PM</span></div>
-      <p class="hint">${this.mode==='mine'?'Tap anywhere on a day to mark 8–11 PM available. Tap again to turn it off.':'Tap a day to see who is free. Counts show players available for the full 8–11 PM window.'}</p>
+      <div class="sched-layout ${monthView?'sched-month-layout':''}"><section class="sched-editor" aria-label="Availability calendar"><div class="sched-toolbar"><div class="tabs" role="group" aria-label="Availability view"><button data-mode="mine" data-focus="mine" aria-pressed="${this.mode==='mine'}" class="${this.mode==='mine'?'active':''}">My availability</button><button data-mode="group" data-focus="group" aria-pressed="${this.mode==='group'}" class="${this.mode==='group'?'active':''}">Group overlap</button></div><span class="hint">Evenings · 8–11 PM</span></div>
+      ${this.mode==='mine'?'<p class="hint">Tap a day to toggle availability.</p>':''}
       ${form?this.formHTML():''}
-      <div class="sched-calendar" role="group" aria-label="Weekly evening availability">${this.calendarHTML(dates,records)}</div>
-      ${this.mode==='mine'?`<div class="sched-actions"><button class="btn" data-action="add" data-focus="add" ${this.canEdit()?'':'disabled'}>Custom time</button><button class="btn ghost" data-action="copy" ${this.canEdit()?'':'disabled'}>Copy last week</button><button class="btn ghost" data-action="undo" ${this.undo&&this.canEdit()?'':'disabled'}>Undo</button><button class="btn ghost" data-action="unavailable" ${this.canEdit()?'':'disabled'}>Unavailable this week</button></div>`:''}
-      ${this.mode==='mine'?`<details class="sched-custom" ${customOpen?'open':''}><summary>Review or remove saved times</summary>${this.customTimesHTML(dates)}</details>`:''}
-      <p class="sched-legend">${this.mode==='mine'?'Each day is one 8–11 PM block. Changes save automatically.':'Counts are available players, not confirmed attendance.'}</p>
+      <div class="sched-calendar ${monthView?'sched-month':''}" role="group" aria-label="${monthView?'Monthly':'Two-week'} evening availability">${monthView?['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<span class="sched-weekday">${d}</span>`).join(''):''}${this.calendarHTML(dates,records)}</div>
+      ${this.mode==='group'?this.playersHTML():''}
+      ${this.mode==='mine'?`<div class="sched-actions"><button class="btn" data-action="add" data-focus="add" ${this.canEdit()?'':'disabled'}>Custom time</button><button class="btn ghost" data-action="undo" ${this.undo&&this.canEdit()?'':'disabled'}>Undo</button></div>`:''}
+
+      ${this.mode==='mine'?'<p class="sched-legend">Each day is one 8–11 PM block. Changes save automatically.</p>':''}
       <p class="sched-detail" role="status" aria-live="polite">${esc(this.detail)}</p>
-      </section><aside class="sched-aside"><section><h2>${best.enough?'Best times':'Closest times'}</h2><div class="sched-filters"><label>Session<select data-control="duration" data-focus="duration">${[2,3,4,6,8].map(n=>option(n,`${n/2} hour${n===2?'':'s'}`,this.duration)).join('')}</select></label><label>Players needed<select data-control="minimum" data-focus="minimum">${this.roster.map((_,i)=>i+1).filter(n=>n>=2).map(n=>option(n,n===this.roster.length?`Everyone (${n})`:n,this.minimum)).join('')}</select></label></div><p class="hint">${this.dirty?'Includes your unsaved changes.':best.enough?'Same players for the entire session.':`No ${this.minimum}-player window yet.`}</p><div class="sched-results">${this.resultsHTML()}</div></section>
-      <section class="sched-responses"><h2>${responded} of ${this.roster.length} responded</h2><p class="hint">For the week shown in your time zone.</p>${this.roster.map((id,i)=>`<div class="sched-person"><span>${esc(shortName(id))}${id===this.who?' · you':''}</span><span>${{unknown:'Not answered',partial:'Partly entered',available:'✓ Added times',unavailable:'Unavailable'}[states[i]]}</span></div>`).join('')}</section></aside></div>
-      <p class="hint sched-footnote">Shared with the group. Choose your own player name; name selection does not require an account. Availability is not a booking.</p></div>`;
+      </section><aside class="sched-aside"><section class="sched-responses"><h2>${responded}/${this.roster.length} responded</h2>${this.roster.map((id,i)=>`<div class="sched-person"><span>${esc(shortName(id))}${id===this.who?' · you':''}</span><span class="${states[i]!=='unknown'?'sched-responded':'sched-pending'}" role="img" aria-label="${states[i]!=='unknown'?'Responded':'Not answered'}">${states[i]!=='unknown'?'✓':'—'}</span></div>`).join('')}</section></aside></div></div>`;
     this.bind();
     if(focus)root.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
+  }
+  monthDates() {
+    const first=this.month, day=(new Date(first+'T12:00:00Z').getUTCDay()+6)%7;
+    const last=addDays(this.shiftMonth(1),-1), count=Number(last.slice(-2));
+    return Array.from({length:Math.ceil((day+count)/7)*7},(_,i)=>addDays(first,i-day));
+  }
+  shiftMonth(delta) {
+    const date=new Date(this.month+'T12:00:00Z');date.setUTCMonth(date.getUTCMonth()+delta);
+    return date.toISOString().slice(0,10);
+  }
+  canNavigate(delta) {
+    const target=this.view==='month'?this.shiftMonth(delta):addDays(this.period,delta*14);
+    const today=dateAt(Date.now(),this.zone);
+    return this.view==='month'?target.slice(0,7)>=addDays(today,-21).slice(0,7)&&target.slice(0,7)<=addDays(today,77).slice(0,7):target>=addDays(today,-28)&&target<=addDays(today,77);
+  }
+  dateEditable(date) {
+    const [start,end]=weekBounds(weekOf(this.eveningBounds(date)[0],this.zone),this.zone);
+    return this.canEdit()&&end<=Date.now()+98*DAY&&start>=Date.now()-42*DAY&&
+      (!(this.dirty||this.saving)||(date>=this.week&&date<addDays(this.week,7)));
+  }
+  playersHTML() {
+    if(!this.highlight)return '<p class="hint sched-player-prompt">Select a day to see available players.</p>';
+    const players=this.availablePlayers||[];
+    return `<section class="sched-available" aria-label="Available players" aria-live="polite"><h2>${esc(this.labelDay(dateAt(this.highlight.start,this.zone)))}</h2>${players.length?`<ul>${players.map(p=>`<li><span>${esc(shortName(p.id))}</span>${p.partial?`<small>${esc(p.times)}</small>`:''}</li>`).join('')}</ul>`:'<p class="hint">No players available yet.</p>'}</section>`;
   }
   eveningBounds(date) {
     const slots=daySlots(date,this.zone,true);
     return [slots[0],slots.at(-1)+HALF_HOUR];
   }
   calendarHTML(dates,records) {
-    return dates.map(date=>{
+    return dates.map((date,index)=>{
       const [start,end]=this.eveningBounds(date),group=this.mode==='group';
-      const selected=covers(this.draft?.intervals||[],start,end);
-      const partial=!selected&&clipIntervals(this.draft?.intervals||[],start,end).length>0;
+      const own=date>=this.week&&date<addDays(this.week,7)?this.draft?.intervals||[]:records[this.who]?.intervals||[];
+      const selected=covers(own,start,end),partial=!selected&&clipIntervals(own,start,end).length>0;
       const people=this.roster.filter(id=>covers(records[id]?.intervals||[],start,end));
       const some=this.roster.filter(id=>!people.includes(id)&&clipIntervals(records[id]?.intervals||[],start,end).length>0);
       const past=end<=Date.now(),highlight=this.highlight&&this.highlight.start<end&&this.highlight.end>start;
+      const outside=this.view==='month'&&date.slice(0,7)!==this.month.slice(0,7);
       const state=selected?'✓ Available':partial?'Some time':past?'Past':'Tap to add';
-      return `<button type="button" class="sched-day ${group?'sched-heat':selected?'sched-selected':partial?'sched-partial':''} ${highlight?'sched-highlight':''}"
+      return `${this.view!=='month'&&index%7===0?`<div class="sched-week-label">${esc(this.labelDay(date))} – ${esc(this.labelDay(addDays(date,6)))}</div>`:''}<button type="button" class="sched-day ${group?'sched-heat':selected?'sched-selected':partial?'sched-partial':''} ${highlight?'sched-highlight':''} ${people.length>=5?'sched-ready':''} ${outside?'sched-outside':''}"
         ${group?`data-group-day="${date}"`:`data-toggle-day="${date}" aria-pressed="${selected}"`}
         data-focus="day-${date}" style="--heat:${Math.round(people.length/Math.max(this.roster.length,1)*60)}%"
         aria-label="${esc(this.labelDay(date,true))}, 8–11 PM: ${group?people.length+' available all evening'+(some.length?', '+some.length+' available part of the evening':''):selected?'available; tap to turn off':partial?'partly available; tap for full evening':past?'past':!this.who?'pick your name first':'tap to mark available'}"
-        ${!group&&(!this.canEdit()||past)?'disabled':''}>
-        <span>${esc(this.labelDay(date).split(',')[0])}</span><strong>${Number(date.slice(-2))}</strong>
-        <span class="sched-block-time">8–11 PM</span><span class="sched-block-state">${group?people.length+' free':state}</span>
+        ${!group&&(!this.dateEditable(date)||past)?'disabled':''}>
+        ${this.view==='month'?'':`<span>${esc(this.labelDay(date).split(',')[0])}</span>`}<strong>${Number(date.slice(-2))}</strong>
+        <span class="sched-block-time">8–11 PM</span><span class="sched-block-state">${group?people.length+'/5 free':this.view==='month'?(selected?'✓':partial?'◐':past?'·':'+'):state}</span>
+        ${!group?`<span class="sched-count">${people.length}/5 free</span>`:''}
         ${group&&some.length?`<small>+${some.length} partial</small>`:''}
       </button>`;
     }).join('');
   }
-  customTimesHTML(dates) {
-    return dates.map(date=>{
-      const [s,e]=[daySlots(date,this.zone)[0],daySlots(addDays(date,1),this.zone)[0]], periods=clipIntervals(this.draft?.intervals||[],s,e);
-      return `<div class="sched-dayrow"><div><strong>${esc(this.labelDay(date,true))}</strong>${periods.length?periods.map(([a,b])=>`<div class="sched-period"><span>✓ ${esc(this.labelRange(a,b))}</span><button class="btn ghost" data-remove="${a},${b}" aria-label="Remove ${esc(this.labelDay(date)+' '+this.labelRange(a,b))}" ${this.canEdit()?'':'disabled'}>×</button></div>`).join(''):`<p class="hint">${this.draft?.answered?'No availability':'Not entered'}</p>`}</div><button class="btn ghost" data-add-day="${date}" ${this.canEdit()&&e>Date.now()?'':'disabled'}>+ Add</button></div>`;
-    }).join('');
-  }
   formHTML() {
     const dates=Array.from({length:7},(_,i)=>addDays(this.week,i)), slots=daySlots(this.form.date,this.zone), ends=slots.map(t=>t+HALF_HOUR);
-    return `<form class="sched-form" aria-label="Add available time"><label>Day<select name="day" data-focus="form-day">${dates.map(d=>option(d,this.labelDay(d,true),this.form.date)).join('')}</select></label><label>From<select name="start" data-focus="form-start">${slots.map(t=>option(t,this.labelTime(t,true),this.form.start)).join('')}</select></label><label>Until<select name="end" data-focus="form-end">${ends.map(t=>option(t,this.labelTime(t,true)+(dateAt(t,this.zone)!==this.form.date?' · next day':''),this.form.end)).join('')}</select></label><div class="sched-form-actions"><button type="submit" class="btn">Add availability</button><button type="button" class="btn ghost" data-action="close">Cancel</button><span role="alert"></span></div></form>`;
-  }
-  resultsHTML() {
-    if(!this.ready)return '<p class="hint">Loading shared times…</p>';
-    if(!this.results.length)return '<p class="hint">No shared times yet. Add your availability to get started.</p>';
-    return this.results.map((r,i)=>`<button class="sched-result" data-result="${i}"><span>${esc(this.labelDay(dateAt(r.start,this.zone),true))}</span><strong>${esc(this.labelRange(r.start,r.end))}</strong><b>${r.players.length>=this.minimum?'✓ ':''}${r.players.length} players available</b><span>${r.players.map(id=>esc(shortName(id))).join(', ')}</span></button>`).join('');
+    return `<form class="sched-form" aria-label="Add available time"><label>Day<select name="day" data-focus="form-day">${dates.map(d=>option(d,this.labelDay(d,true),this.form.date)).join('')}</select></label><label>From<select name="start" data-focus="form-start">${slots.map(t=>option(t,this.labelTime(t,true),this.form.start)).join('')}</select></label><label>Until<select name="end" data-focus="form-end">${ends.map(t=>option(t,this.labelTime(t,true)+(dateAt(t,this.zone)!==this.form.date?' · next day':''),this.form.end)).join('')}</select></label><div class="sched-form-actions"><button type="submit" class="btn">Save time</button><button type="button" class="btn ghost" data-action="clear-day">Clear day</button><button type="button" class="btn ghost" data-action="close">Cancel</button><span role="alert"></span></div></form>`;
   }
   openForm(date=addDays(this.week,Math.max(0,Math.min(6,Math.floor((Date.parse(dateAt(Date.now(),this.zone))-Date.parse(this.week))/DAY))))) {
     const slots=daySlots(date,this.zone,true);
@@ -207,9 +227,15 @@ export class Scheduler {
   toggleDay(date) {
     if(!this.canEdit())return;
     const [start,end]=this.eveningBounds(date);
-    if(end<=Date.now())return;
+    if(end<=Date.now()||!this.dateEditable(date))return;
+    const week=weekOf(start,this.zone);
+    if(week!==this.week){this.week=week;this.resetDraft();}
     const selected=covers(this.draft.intervals,start,end);
     this.edit(replaceRange(this.draft.intervals,start,end,selected?[]:[[start,end]]));
+  }
+  setDayTime(date,start,end) {
+    const dayStart=daySlots(date,this.zone)[0],dayEnd=daySlots(addDays(date,1),this.zone)[0];
+    this.edit(replaceRange(this.draft.intervals,dayStart,dayEnd,start==null?[]:[[start,end]]));
   }
   bind() {
     const root=this.element;
@@ -220,17 +246,21 @@ export class Scheduler {
       else this[c]=+el.value;
       this.render();
     }));
-    root.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{this.mode=b.dataset.mode;this.form=null;this.render();}));
+    root.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
+      if(this.dirty||this.saving)return;
+      this.view=b.dataset.view;if(this.view==='month')this.month=(this.period===weekOf(Date.now(),this.zone)?dateAt(Date.now(),this.zone):this.period).slice(0,7)+'-01';else this.period=this.week;
+      this.form=null;this.render();
+    }));
+    root.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{this.mode=b.dataset.mode;this.form=null;
+      if(this.mode==='group'&&!this.highlight){const date=this.view==='month'?(dateAt(Date.now(),this.zone).slice(0,7)===this.month.slice(0,7)?dateAt(Date.now(),this.zone):this.month):(dateAt(Date.now(),this.zone)>=this.period&&dateAt(Date.now(),this.zone)<addDays(this.period,14)?dateAt(Date.now(),this.zone):this.period);const [start,end]=this.eveningBounds(date);this.highlight={start,end};this.showDetail(start,end);}
+      this.render();}));
     root.querySelectorAll('[data-toggle-day]').forEach(b=>b.addEventListener('click',()=>this.toggleDay(b.dataset.toggleDay)));
     root.querySelectorAll('[data-group-day]').forEach(b=>b.addEventListener('click',()=>{
-      const [start,end]=this.eveningBounds(b.dataset.groupDay);this.highlight={start,end};this.showDetail(start,end);this.render();
+      const [start,end]=this.eveningBounds(b.dataset.groupDay);
+      if(this.view==='month'&&!this.dirty&&!this.saving){const week=weekOf(start,this.zone);if(week!==this.week){this.week=week;this.resetDraft();}}
+      this.highlight={start,end};this.showDetail(start,end);this.render();
     }));
-    root.querySelectorAll('[data-add-day]').forEach(b=>b.addEventListener('click',()=>this.openForm(b.dataset.addDay)));
-    root.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{const [s,e]=b.dataset.remove.split(',').map(Number);this.edit(replaceRange(this.draft.intervals,s,e,[]));}));
     root.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>this.action(b.dataset.action)));
-    root.querySelectorAll('[data-result]').forEach(b=>b.addEventListener('click',()=>{
-      this.highlight=this.results[+b.dataset.result];this.mode='group';this.form=null;this.showDetail(this.highlight.start,this.highlight.end);this.render();
-    }));
     const f=root.querySelector('form');if(f){
       f.elements.day.addEventListener('change',()=>this.openForm(f.elements.day.value));
       f.elements.start.addEventListener('change',()=>this.form.start=+f.elements.start.value);
@@ -238,21 +268,17 @@ export class Scheduler {
       f.addEventListener('submit',e=>{e.preventDefault();const s=+f.elements.start.value,end=+f.elements.end.value;
         if(end<=s){f.querySelector('[role="alert"]').textContent='End time must be after start time.';return;}
         if(end<=Date.now()){f.querySelector('[role="alert"]').textContent='Choose a time that has not already passed.';return;}
-        this.form=null;this.edit([...this.draft.intervals,[s,end]]);
+        const date=this.form.date;this.form=null;this.setDayTime(date,s,end);
       });
     }
   }
   showDetail(start,end) {
-    const records=this.displayedRecords(),available=[],partial=[],unavailable=[],unknown=[];
+    const records=this.displayedRecords();this.availablePlayers=[];this.detail='';
     for(const id of this.roster) {
       const intervals=clipIntervals(records[id]?.intervals||[],start,end);
-      if(covers(intervals,start,end))available.push(shortName(id));
-      else if(intervals.length)partial.push(shortName(id)+' ('+intervals.map(([s,e])=>this.labelRange(s,e)).join(', ')+')');
-      else (covers(records[id]?.responses||[],start,end)?unavailable:unknown).push(shortName(id));
+      if(intervals.length)this.availablePlayers.push({id,partial:!covers(intervals,start,end),times:intervals.map(([s,e])=>this.labelRange(s,e)).join(', ')});
     }
-    this.detail=`${this.labelDay(dateAt(start,this.zone))} ${this.labelRange(start,end)}. Available throughout: ${available.join(', ')||'none'}.`+
-      (partial.length?' Available part of the time: '+partial.join(', ')+'.':'')+
-      (unavailable.length?' Unavailable: '+unavailable.join(', ')+'.':'')+(unknown.length?' Not answered: '+unknown.join(', ')+'.':'');
+    this.availablePlayers.sort((a,b)=>Number(a.partial)-Number(b.partial));
   }
   async action(action) {
     if(action==='retry'){if(this.dirty)this.save();else this.load();return;}
@@ -265,18 +291,16 @@ export class Scheduler {
     }
     if(['previous','next','today'].includes(action)) {
       if(this.dirty||this.saving)return;
-      this.week=action==='today'?weekOf(Date.now(),this.zone):addDays(this.week,action==='next'?7:-7);this.resetDraft();this.render();return;
+      const delta=action==='next'?1:-1;if(action!=='today'&&!this.canNavigate(delta))return;
+      if(this.view==='month'){this.month=action==='today'?dateAt(Date.now(),this.zone).slice(0,7)+'-01':this.shiftMonth(delta);this.week=weekOf(this.eveningBounds(this.month)[0],this.zone);}
+      else {this.period=action==='today'?weekOf(Date.now(),this.zone):addDays(this.period,delta*14);this.week=this.period;}
+      this.resetDraft();this.render();return;
     }
     if(action==='close'){this.form=null;this.render();return;}
     if(!this.canEdit())return;
     if(action==='add')this.openForm();
-    if(action==='unavailable')this.edit([],true);
+    if(action==='clear-day'&&this.form){const date=this.form.date;this.form=null;this.setDayTime(date,null,null);}
     if(action==='undo'&&this.undo){const previous=this.undo;this.undo=null;this.edit(previous.intervals,previous.answered,false);}
-    if(action==='copy'){
-      const previous=addDays(this.week,-7),[s,e]=weekBounds(previous,this.zone),record=this.record();
-      if(!clipIntervals(record.responses,s,e).length){this.detail='No response from last week to copy.';this.render();return;}
-      const copied=copyWeek(record.intervals,previous,this.zone);
-      this.edit([...this.draft.intervals,...copied],true);this.detail='Copied last week. Review this week’s dates and any clock changes.';this.render();
-    }
+
   }
 }
