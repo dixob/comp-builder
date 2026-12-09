@@ -207,13 +207,15 @@ export class Scheduler {
       const selected=covers(own,start,end),unavailable=covers(ownUnavailable,start,end),groupEditing=group&&!!this.who;
       const ownLabel=selected?'available; tap to mark unavailable':unavailable?'unavailable; tap to clear your response':'not answered; tap to mark available';
       const people=this.roster.filter(id=>covers(records[id]?.intervals||[],start,end));
+      const possible=this.roster.filter(id=>!covers(records[id]?.unavailable||[],start,end)).length;
+      const groupState=people.length>=5?'sched-ready':possible<5?'sched-impossible':'';
       const past=end<=Date.now(),highlight=this.highlight&&this.highlight.start<end&&this.highlight.end>start;
       const outside=this.view==='month'&&date.slice(0,7)!==this.month.slice(0,7);
       const state=selected?'✓ Available':unavailable?'✕ Unavailable':past?'Past':'Not answered';
-      return `${this.view!=='month'&&index%7===0?`<div class="sched-week-label">${esc(this.labelDay(date))} – ${esc(this.labelDay(addDays(date,6)))}</div>`:''}<button type="button" class="sched-day ${group?'sched-heat':selected?'sched-selected':''} ${unavailable?'sched-day-unavailable':groupEditing&&selected?'sched-day-available':''} ${highlight?'sched-highlight':''} ${people.length>=5?'sched-ready':''} ${outside?'sched-outside':''}"
+      return `${this.view!=='month'&&index%7===0?`<div class="sched-week-label">${esc(this.labelDay(date))} – ${esc(this.labelDay(addDays(date,6)))}</div>`:''}<button type="button" class="sched-day ${!group&&selected?'sched-selected':''} ${unavailable?'sched-day-unavailable':groupEditing&&selected?'sched-day-available':''} ${highlight?'sched-highlight':''} ${groupState} ${outside?'sched-outside':''}"
         ${group?`data-group-day="${date}" ${groupEditing?`aria-pressed="${selected}"`:''}`:`data-toggle-day="${date}" aria-pressed="${selected}"`}
-        data-focus="day-${date}" style="--heat:${Math.round(people.length/Math.max(this.roster.length,1)*60)}%"
-        aria-label="${esc(this.labelDay(date,true))}, 8–11 PM ${esc(this.zoneLabel())}: ${group?people.length+' available all evening'+(groupEditing?'; your response: '+ownLabel:''):past?'past':!this.who?'pick your name first':ownLabel}"
+        data-focus="day-${date}"
+        aria-label="${esc(this.labelDay(date,true))}, 8–11 PM ${esc(this.zoneLabel())}: ${group?people.length+' available all evening'+(possible<5?'; fewer than five players possible':'')+(groupEditing?'; your response: '+ownLabel:''):past?'past':!this.who?'pick your name first':ownLabel}"
         ${(!group||groupEditing)&&(!this.dateEditable(date)||past)?'disabled':''}>
         ${this.view==='month'?'':`<span>${esc(this.labelDay(date).split(',')[0])}</span>`}<strong>${Number(date.slice(-2))}</strong>
         <span class="sched-block-state">${group?people.length+' free':this.view==='month'?(selected?'✓':unavailable?'✕':past?'·':'—'):state}</span>

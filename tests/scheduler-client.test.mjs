@@ -155,6 +155,18 @@ test('five-player readiness uses full-evening players and stays green above five
 });
 
 
+test('a fifth possible player keeps the fill neutral until they answer',t=>{
+  const {s}=setup(t),date=addDays(s.week,10),evening=s.eveningBounds(date);
+  for(const id of roster.slice(0,4))s.records[id]={intervals:[evening]};
+  for(const id of roster.slice(5))s.records[id]={unavailable:[evening]};
+  const cell=()=>s.calendarHTML([date],s.records);
+  assert.doesNotMatch(cell(),/sched-impossible|sched-ready/);
+  s.records[roster[4]]={unavailable:[evening]};
+  assert.match(cell(),/sched-impossible/);
+  s.records[roster[4]]={intervals:[evening]};
+  assert.match(cell(),/sched-ready/);
+});
+
 test('the scheduler defaults to a single shared month and navigation advances by month',async t=>{
   const {s}=setup(t);assert.equal(s.view,'month');assert.equal(s.mode,'group');
   const initial=s.month,next=s.shiftMonth(1);
