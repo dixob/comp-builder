@@ -118,3 +118,41 @@ test('failed durable writes return a retryable error without reporting success',
   const {hub,storage,data}=harness();storage.put=async()=>{throw new Error('storage unavailable');};
   assert.equal((await post(hub,payload())).status,503);assert.equal(data.size,0);
 });
+
+test('explicit unavailable dates persist independently from unanswered days and other weeks',async()=>{
+  const h=harness(),negative=[slot,slot+6*H];
+  const first=await post(h.hub,payload({intervals:[],unavailable:[negative]}));
+  assert.equal(first.status,200);assert.deepEqual(first.data.record.unavailable,[negative]);
+  const [s,e]=weekBounds(addDays(week,7),zone),next=[slot+7*DAY,slot+7*DAY+6*H];
+  const second=await post(h.hub,payload({version:1,start:s,end:e,intervals:[next],unavailable:[]}));
+  assert.equal(second.status,200);assert.deepEqual(second.data.record.unavailable,[negative]);
+  const fresh=new ScheduleHub({storage:h.storage},h.env);
+  const shared=await (await fresh.fetch(request())).json();
+  assert.deepEqual(shared.records[roster[0]].unavailable,[negative]);
+  assert.deepEqual(shared.records[roster[1]].unavailable,[]);
+  const cleared=await post(fresh,payload({version:2,intervals:[],unavailable:[]}));
+  assert.deepEqual(cleared.data.record.unavailable,[]);assert.deepEqual(cleared.data.record.intervals,[next]);
+});
+
+test('unavailable writes reject partial slots, overlaps and malformed values',async()=>{
+  const {hub,data}=harness();
+  for(const unavailable of [null,{},[[slot,slot+2*H]],[[end,end+6*H]],[[slot,slot+6*H]]])
+    assert.equal((await post(hub,payload({unavailable}))).status,400);
+  assert.equal(data.size,0);
+});
+
+test('unavailable retries are idempotent and stale edits conflict',async()=>{
+  const {hub}=harness(),p=payload({intervals:[],unavailable:[[slot,slot+6*H]]});
+  assert.equal((await post(hub,p)).status,200);
+  const retry=await post(hub,p);assert.equal(retry.data.replayed,true);assert.equal(retry.data.record.version,1);
+  assert.equal((await post(hub,{...p,unavailable:[]})).status,400);
+  assert.equal((await post(hub,payload({unavailable:[]}))).status,409);
+});
+
+test('legacy clients preserve explicit negatives unless they mark that evening available',async()=>{
+  const {hub}=harness();await post(hub,payload({intervals:[],unavailable:[[slot,slot+6*H]]}));
+  const legacy=await post(hub,payload({version:1,intervals:[]}));
+  assert.deepEqual(legacy.data.record.unavailable,[[slot,slot+6*H]]);
+  const available=await post(hub,payload({version:2}));
+  assert.deepEqual(available.data.record.unavailable,[]);
+});

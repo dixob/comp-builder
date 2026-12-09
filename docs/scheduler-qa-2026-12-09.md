@@ -138,3 +138,22 @@ statuses, and selecting December 18 in month view showed only that date's
 available player. Test writes used the isolated local ScheduleHub.
 Automated suite: **111 passed, 0 failed**, including a regression check that
 weekly response metadata cannot mark another evening available.
+
+## Three-state responses and one shared month calendar
+
+The sole view is now the shared month calendar. Removed My availability, the
+two-week view switch, and Copy schedule link. With a roster name selected, day
+taps cycle Available → Unavailable → Not answered and autosave. The roster list
+shows these three states for the selected date. Existing availability is retained;
+legacy weekly response metadata never becomes an unavailable response.
+
+Explicit unavailable slots use the same durable revision and retry mechanism as
+availability. The server validates full 8–11 PM Eastern slots, rejects contradictory
+responses, preserves other weeks, and supports older clients without erasing
+explicit negatives inadvertently.
+
+Browser checks at 390 px and 320 px verified saves, reload persistence, and the
+three-tap cycle. A second browser page observed unavailable and cleared responses
+through automatic updates without reloading. The 320 px month layout had no
+horizontal overflow. All QA writes used the isolated local ScheduleHub; production
+availability was not edited. Automated suite: **118 passed, 0 failed**.

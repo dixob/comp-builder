@@ -106,3 +106,8 @@
 .sched-week-label {grid-column:1/-1;font-size:12px;color:var(--text-secondary);padding:10px 0 2px}
 
 @media(max-width:600px) {.sched-block-time{white-space:normal}}
+
+.sched-person span.sched-unavailable {color:var(--negative);font-weight:600}
+.sched-day.sched-day-unavailable {border-color:var(--negative)}
+.sched-day.sched-day-unavailable .sched-own-state {color:var(--negative);font-weight:700}
+.sched-day.sched-ready .sched-own-state {color:#fff}

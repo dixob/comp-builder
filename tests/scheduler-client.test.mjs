@@ -16,7 +16,7 @@ function setup(t) {
   return {s,start,end};
 }
 function mark(s,start,end) {s.draft={...s.draft,intervals:[[start,start+4*HALF_HOUR]],answered:true};s.generation++;s.dirty=true;}
-const receipt=(s,payload,version=payload.version+1)=>({version,intervals:payload.intervals,responses:[[payload.start,payload.end]],updatedAt:new Date().toISOString()});
+const receipt=(s,payload,version=payload.version+1)=>({version,intervals:payload.intervals,unavailable:payload.unavailable||[],responses:[[payload.start,payload.end]],updatedAt:new Date().toISOString()});
 
 test('edits made during an in-flight save remain dirty for the next revision',async t=>{
   const {s,start,end}=setup(t);mark(s,start,end);
@@ -108,7 +108,7 @@ test('rapid whole-day toggles save only the final choice',async t=>{
   s.week=addDays(s.week,7);s.resetDraft();
   s.toggleDay(date);s.toggleDay(date);s.toggleDay(date);
   let payload;s.request=async options=>{payload=JSON.parse(options.body);return {ok:true,status:200,data:{record:receipt(s,payload)}};};
-  await s.save();assert.deepEqual(payload.intervals,[s.eveningBounds(date)]);assert.equal(s.dirty,false);
+  await s.save();assert.deepEqual(payload.intervals,[]);assert.deepEqual(payload.unavailable,[]);assert.equal(s.dirty,false);
 });
 
 
@@ -155,13 +155,12 @@ test('five-player readiness uses full-evening players and stays green above five
 });
 
 
-test('two-week navigation advances 14 days while edits retain the visible period',async t=>{
-  const {s}=setup(t);const initial=s.period;
-  await s.action('next');assert.equal(s.period,addDays(initial,14));assert.equal(s.week,s.period);
-  await s.action('previous');assert.equal(s.period,initial);
-  s.toggleDay(addDays(initial,10));assert.equal(s.period,initial);assert.equal(s.week,addDays(initial,7));
+test('the scheduler defaults to a single shared month and navigation advances by month',async t=>{
+  const {s}=setup(t);assert.equal(s.view,'month');assert.equal(s.mode,'group');
+  const initial=s.month,next=s.shiftMonth(1);
+  await s.action('next');assert.equal(s.month,next);
+  await s.action('previous');assert.equal(s.month,initial);
 });
-
 
 test('the shared evening defaults to Eastern and follows summer and winter offsets',t=>{
   const {s}=setup(t);assert.equal(s.zone,'America/New_York');assert.equal(s.zoneLabel(),'Eastern (ET)');
@@ -189,8 +188,31 @@ test('player status is specific to the selected evening, regardless of weekly re
   s.records[roster[1]]={version:1,intervals:[],responses:[[start,end]]};
   s.highlight={start:a,end:b};let html=s.dateStatusHTML();
   assert.match(html,/1 available/);assert.equal((html.match(/✓ Available/g)||[]).length,1);
-  assert.equal((html.match(/Not marked/g)||[]).length,roster.length-1);assert.doesNotMatch(html,/>[^<]*responded/i);
+  assert.equal((html.match(/Not answered/g)||[]).length,roster.length-1);assert.doesNotMatch(html,/>[^<]*responded/i);
   const [c,d]=s.eveningBounds(addDays(date,1));s.highlight={start:c,end:d};html=s.dateStatusHTML();
   assert.match(html,/0 available/);assert.doesNotMatch(html,/✓ Available/);
-  assert.equal((html.match(/Not marked/g)||[]).length,roster.length);
+  assert.equal((html.match(/Not answered/g)||[]).length,roster.length);
+});
+
+for(const view of ['week','month'])test(view+' taps cycle available, unavailable, unanswered with shared saves',async t=>{
+  const {s}=setup(t);s.view=view;const date=addDays(s.week,10),slot=s.eveningBounds(date);
+  s.request=async options=>{const p=JSON.parse(options.body);return {ok:true,status:200,data:{record:receipt(s,p)}};};
+  s.selectGroupDay(date);await s.save();assert.deepEqual(s.record().intervals,[slot]);assert.deepEqual(s.record().unavailable,[]);
+  s.selectGroupDay(date);assert.match(s.dateStatusHTML(),/✕ Unavailable/);await s.save();
+  assert.deepEqual(s.record().intervals,[]);assert.deepEqual(s.record().unavailable,[slot]);
+  s.resetDraft();s.highlight={start:slot[0],end:slot[1]};assert.match(s.dateStatusHTML(),/✕ Unavailable/);
+  s.selectGroupDay(date);await s.save();assert.deepEqual(s.record().unavailable,[]);
+  assert.doesNotMatch(s.dateStatusHTML(),/✕ Unavailable|✓ Available/);
+  assert.equal((s.dateStatusHTML().match(/Not answered/g)||[]).length,roster.length);
+});
+
+test('undo restores unavailable and shared polling shows an explicit negative only for that day',async t=>{
+  const {s,start,end}=setup(t),date=addDays(s.week,10),slot=s.eveningBounds(date);
+  s.selectGroupDay(date);s.selectGroupDay(date);s.selectGroupDay(date);
+  await s.action('undo');assert.deepEqual(s.draft.unavailable,[slot]);assert.deepEqual(s.draft.intervals,[]);
+  s.dirty=false;s.resetDraft();s.highlight={start:slot[0],end:slot[1]};
+  s.request=async()=>({ok:true,status:200,data:{roster,records:{[roster[1]]:{version:1,intervals:[],unavailable:[slot],responses:[[start,end]]}}}});
+  await s.load();assert.match(s.dateStatusHTML(),/✕ Unavailable/);
+  const next=s.eveningBounds(addDays(date,1));s.highlight={start:next[0],end:next[1]};
+  assert.doesNotMatch(s.dateStatusHTML(),/✕ Unavailable/);
 });

@@ -39,23 +39,22 @@ Matchup win rates and sample sizes remain visible; tapping an answer locks it in
 
 ## Shared availability
 
-Open **Schedule** to see **Group overlap** and today’s available players immediately.
-Choose **My availability** and your existing roster name to mark the times you are
-free. On phones and desktop, tap anywhere on a day panel to toggle **8–11 PM**
-in Eastern Time (America/New_York), including daylight-saving changes. Each day is one evening block. Group overlap shows the number of players free (for example, **5 free**) and turns a day green at five or more players
-free throughout the evening. Selecting a day lists players available for the entire slot. The default two-week view advances in 14-day increments; a month calendar
-shows the same saved data. In both calendar views, selecting your player name lets
-you tap a date to toggle your own availability directly from Group overlap;
-selected dates show **✓ You**. Without a player selected, dates only show the group.
-Availability is yes or no for the full slot; custom and partial times are not accepted.
-Changes save automatically to a separate Cloudflare Durable Object and other
-open schedules refresh every ten seconds. The player list is specific to the selected date: **✓ Available** means free
-for that evening; **Not marked** means no availability is saved for it. Marking
-one day never implies a response for other days.
+Open **Schedule** to see a single shared month calendar and today's available
+players. Pick your roster name, then tap a date: **Available → Unavailable → Not
+answered**. Each response applies to the full **8–11 PM Eastern** slot, including
+daylight-saving changes. Calendar panels show the number free (for example,
+**5 free**) and turn green at five or more. Your marked dates show **✓ You** or
+**✕ You**. With no name selected, tapping only inspects the group.
+
+Changes save automatically to a separate Cloudflare Durable Object; other open
+schedules refresh every ten seconds. The selected date's player list distinguishes
+**✓ Available**, **✕ Unavailable**, and **Not answered**. Blank dates and legacy
+weekly response metadata never imply that someone is unavailable. Custom and
+partial times are not accepted. Previous/next month controls change the calendar.
 
 The scheduler remembers your identity on your device; the shared play window uses Eastern Time. Dated UTC
 intervals preserve times across zones and daylight-saving changes. A missing response is
-distinct from an entered response. Undo, local recovery of unsaved edits,
+distinct from an entered response. Local recovery of unsaved edits,
 and explicit conflict resolution protect edits when a connection fails or two
 devices update the same player.
 
