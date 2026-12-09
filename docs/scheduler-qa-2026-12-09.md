@@ -1,0 +1,60 @@
+# Scheduler QA and acceptance checks — December 9, 2026
+
+## Result and scope
+
+Agent-run QA and acceptance scenarios passed for the revised scheduler. This is
+not a claim of stakeholder sign-off or physical iPhone/Android device testing.
+Browser checks used the in-app browser at desktop width (1280 px) and phone
+viewport widths of 390 px and 320 px. All availability edits used an isolated
+local ScheduleHub and the actual roster; production player records were not used
+for test writes.
+
+## Issues addressed
+
+- The old date header toggled a whole evening, while its six separate panels
+  represented half-hour intervals. Each day is now one native button, so its
+  background, date, time label, and status all toggle the same 8–11 PM window.
+- Removed the half-hour calendar and drag-specific event handling. Retained the
+  requested 8–11 PM default as one three-hour block; session recommendations
+  still default to two continuous hours. Custom ranges remain optional.
+- Larger group blocks distinguish full-evening availability from partial
+  availability, including exact partial times in the details.
+- Selected group details now refresh with shared records instead of retaining
+  stale names after polling.
+- Phone cards wrap into two rows instead of requiring horizontal scrolling.
+
+## Browser acceptance scenarios
+
+| Scenario | Observed result |
+| --- | --- |
+| Click blank padding inside a desktop day panel | Entire 8–11 PM evening enabled |
+| Click the panel's time label or date | Same full-evening toggle; no nested action required |
+| Space on a focused day panel | Toggles availability; Undo restores it |
+| Click blank padding inside a phone panel | Entire evening enabled |
+| Save and view a second open schedule | Shared values visible; a later change appeared through polling |
+| Reload after saving | Full evenings and a custom two-hour interval preserved |
+| 390 px and 320 px phone layouts | Body width equals viewport; all seven cards available without horizontal scrolling |
+| Custom time initial values | 8 PM to 11 PM in selected time zone |
+| Custom range with end before start | Rejected with a visible validation message |
+| Save 8–10 PM custom range | Day says “Some time”; group details show exact interval |
+| Review and remove a saved custom range | Interval removed; review panel remains open |
+| Undo custom-range removal | Original range restored |
+| Unavailable this week, then Undo | Whole week cleared, then both full evenings and partial range restored |
+| Next week, Copy last week | Full-evening selections and partial custom range copied |
+| No player selected | All editing day panels disabled |
+| Browser error logs | No errors in either tested tab |
+
+## Automated QA
+
+`node --test tests/*.test.mjs`: **102 passed, 0 failed**.
+
+The suite includes interval and daylight-saving handling, persistence, roster
+validation, overlapping-session calculations, stale revision conflicts, retry
+idempotency, in-flight edits, late polls, whole-evening toggles, rapid repeated
+toggles, partial availability classification, and refreshed group details.
+
+`node --check static/scheduler.mjs` and `git diff --check` passed.
+
+Custom-time choices and stored intervals retain half-hour precision for backward
+compatibility. The primary calendar contains no half-hour panels. Backend schema
+and worker deployment are unchanged by this UI revision.

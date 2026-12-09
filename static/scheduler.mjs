@@ -21,15 +21,13 @@ export class Scheduler {
     try { parts(Date.now(),this.zone); } catch { this.zone='America/New_York'; }
     this.week = weekOf(Date.now(),this.zone); this.who=store.get('schedulePlayer')||'';
     this.roster=roster; this.url=url; this.records={}; this.ready=false; this.loading=false;
-    this.mode='mine'; this.evening=true; this.duration=4; this.minimum=Math.min(5,roster.length);
+    this.mode='mine'; this.duration=4; this.minimum=Math.min(5,roster.length);
     this.status='Loading shared availability…'; this.error=''; this.detail=''; this.form=null;
     this.draft=null; this.dirty=false; this.generation=0; this.saving=false; this.conflict=null;
-    this.flight=null; this.undo=null; this.drag=null; this.results=[];
+    this.flight=null; this.undo=null; this.results=[];
     window.addEventListener('beforeunload', e => { if(this.dirty||this.saving) {e.preventDefault();e.returnValue='';} });
     window.addEventListener('online', () => { if(this.dirty&&!this.conflict)this.save(); else if(this.element?.isConnected)this.load(); });
     document.addEventListener('visibilitychange', () => { if(!document.hidden&&this.element?.isConnected)this.load(); });
-    window.addEventListener('pointerup',()=>this.finishDrag());
-    window.addEventListener('pointercancel',()=>this.cancelDrag());
   }
   mount(element,{roster,url}) {
     clearInterval(this.poll); this.element=element; this.url=url;
@@ -52,7 +50,7 @@ export class Scheduler {
     } finally {clearTimeout(timeout);}
   }
   async load() {
-    if(this.loading||this.dirty||this.saving||this.drag)return;
+    if(this.loading||this.dirty||this.saving)return;
     this.loading=true;
     try {
       const r=await this.request();
@@ -68,7 +66,10 @@ export class Scheduler {
         const openForm=this.form;this.resetDraft();this.form=openForm;
       }
       if(first)this.recover();
-      if(first||old!==JSON.stringify(this.records)||this.loadFailed){this.render();this.loadFailed=false;}
+      if(first||old!==JSON.stringify(this.records)||this.loadFailed){
+        if(this.mode==='group'&&this.highlight)this.showDetail(this.highlight.start,this.highlight.end);
+        this.render();this.loadFailed=false;
+      }
     } catch(e) {this.loadFailed=true;this.error=this.ready?'Could not refresh. Showing the last shared version.':'Could not load shared availability. Please retry.';this.render();}
     finally {this.loading=false;}
   }
@@ -94,7 +95,6 @@ export class Scheduler {
   }
   async save() {
     if(!this.dirty||this.saving||this.conflict||!this.who)return;
-    if(this.drag){this.saveTimer=setTimeout(()=>this.save(),100);return;}
     clearTimeout(this.saveTimer);this.saving=true;this.status='Saving…';this.error='';
     if(!this.flight) {
       const [start,end]=this.bounds();
@@ -134,11 +134,10 @@ export class Scheduler {
   labelRange(start,end) {return `${this.labelTime(start)}–${this.labelTime(end)}${dateAt(start,this.zone)!==dateAt(end,this.zone)?' ('+this.labelDay(dateAt(end,this.zone))+')':''}`;}
   canEdit() {return this.ready&&!!this.who&&!this.conflict;}
   render() {
-    const root=this.element;if(!root?.isConnected||this.drag)return;
+    const root=this.element;if(!root?.isConnected)return;
     const focus=document.activeElement?.closest('[data-focus]')?.dataset.focus;
-    const calendarScroll=root.querySelector('.sched-calendar-scroll')?.scrollLeft||0;
+    const customOpen=root.querySelector('.sched-custom')?.open||false;
     const form=this.form;const [start,end]=this.bounds(), dates=Array.from({length:7},(_,i)=>addDays(this.week,i));
-    const clockChange=!this.evening&&dates.some(date=>daySlots(date,this.zone).length!==48);
     const records=this.displayedRecords(), states=this.roster.map(id=>responseState(records[id],start,end));
     const responded=states.filter(s=>s==='available'||s==='unavailable').length;
     const best=bestWindows(records,this.roster,start,end,this.duration*HALF_HOUR,this.minimum);this.results=best.results;
@@ -147,45 +146,45 @@ export class Scheduler {
       <div class="sched-week"><div class="sched-row"><button class="btn ghost" data-action="previous" aria-label="Previous week" ${locked||start<Date.now()-21*DAY?'disabled':''}>←</button><strong>${esc(this.labelDay(this.week))} – ${esc(this.labelDay(addDays(this.week,6)))}</strong><button class="btn ghost" data-action="next" aria-label="Next week" ${locked||end>Date.now()+77*DAY?'disabled':''}>→</button><button class="btn ghost" data-action="today" ${locked?'disabled':''}>This week</button></div><label>Times in <select data-control="zone" data-focus="zone" ${locked?'disabled':''}>${zones.map(z=>option(z,z.replaceAll('_',' '),this.zone)).join('')}</select></label></div>
       <div class="sched-identity"><label><span>${this.who?'Editing as':'I am'}</span><select data-control="who" data-focus="who" ${locked||!this.ready?'disabled':''}>${option('','Pick your name',this.who)}${this.roster.map(id=>option(id,id,this.who)).join('')}</select></label><span class="sched-status" role="status" aria-live="polite">${esc(this.status)}</span></div>
       ${this.error?`<div class="sched-error" role="alert">${esc(this.error)} ${this.conflict?'<button class="btn" data-action="reload">Use shared version</button><button class="btn" data-action="overwrite">Keep my changes</button>':`<button class="btn" data-action="retry" ${this.saving?'disabled':''}>Retry</button>`}</div>`:''}
-      <div class="sched-layout"><section class="sched-editor" aria-label="Weekly availability"><div class="sched-toolbar"><div class="tabs" role="group" aria-label="Availability view"><button data-mode="mine" data-focus="mine" aria-pressed="${this.mode==='mine'}" class="${this.mode==='mine'?'active':''}">My availability</button><button data-mode="group" data-focus="group" aria-pressed="${this.mode==='group'}" class="${this.mode==='group'?'active':''}">Group overlap</button></div><label class="sched-hours"><input type="checkbox" data-control="allhours" data-focus="allhours" ${this.evening?'':'checked'}> All hours</label></div>
-      <p class="hint">${this.mode==='mine'?'Tap a date for 8–11 PM. Tap again to turn it off. Adjust individual time slots below.':'Tap a time to see who can play. Numbers show players available.'}</p>
+      <div class="sched-layout"><section class="sched-editor" aria-label="Weekly availability"><div class="sched-toolbar"><div class="tabs" role="group" aria-label="Availability view"><button data-mode="mine" data-focus="mine" aria-pressed="${this.mode==='mine'}" class="${this.mode==='mine'?'active':''}">My availability</button><button data-mode="group" data-focus="group" aria-pressed="${this.mode==='group'}" class="${this.mode==='group'?'active':''}">Group overlap</button></div><span class="hint">Evenings · 8–11 PM</span></div>
+      <p class="hint">${this.mode==='mine'?'Tap anywhere on a day to mark 8–11 PM available. Tap again to turn it off.':'Tap a day to see who is free. Counts show players available for the full 8–11 PM window.'}</p>
       ${form?this.formHTML():''}
-      ${clockChange?'<p class="hint">Clocks change this week. Use the day list and exact time-zone labels to add availability.</p>':`<div class="sched-calendar-scroll" tabindex="0" role="region" aria-label="Weekly availability calendar, scroll sideways on narrow screens"><div class="sched-calendar" aria-label="Weekly half-hour availability">${this.calendarHTML(dates,records)}</div></div>`}
-      ${clockChange?`<div class="sched-day-list">${this.mobileHTML(dates,records)}</div>`:''}
-      ${this.mode==='mine'?`<div class="sched-actions"><button class="btn" data-action="add" data-focus="add" ${this.canEdit()?'':'disabled'}>+ Add time</button><button class="btn ghost" data-action="copy" ${this.canEdit()?'':'disabled'}>Copy last week</button><button class="btn ghost" data-action="undo" ${this.undo&&this.canEdit()?'':'disabled'}>Undo</button><button class="btn ghost" data-action="unavailable" ${this.canEdit()?'':'disabled'}>Unavailable this week</button></div>`:''}
-      <p class="sched-legend">${this.mode==='mine'?'✓ Available · Each slot is 30 minutes. Changes save automatically.':'Counts are available players, not confirmed attendance.'}</p>
+      <div class="sched-calendar" role="group" aria-label="Weekly evening availability">${this.calendarHTML(dates,records)}</div>
+      ${this.mode==='mine'?`<div class="sched-actions"><button class="btn" data-action="add" data-focus="add" ${this.canEdit()?'':'disabled'}>Custom time</button><button class="btn ghost" data-action="copy" ${this.canEdit()?'':'disabled'}>Copy last week</button><button class="btn ghost" data-action="undo" ${this.undo&&this.canEdit()?'':'disabled'}>Undo</button><button class="btn ghost" data-action="unavailable" ${this.canEdit()?'':'disabled'}>Unavailable this week</button></div>`:''}
+      ${this.mode==='mine'?`<details class="sched-custom" ${customOpen?'open':''}><summary>Review or remove saved times</summary>${this.customTimesHTML(dates)}</details>`:''}
+      <p class="sched-legend">${this.mode==='mine'?'Each day is one 8–11 PM block. Changes save automatically.':'Counts are available players, not confirmed attendance.'}</p>
       <p class="sched-detail" role="status" aria-live="polite">${esc(this.detail)}</p>
       </section><aside class="sched-aside"><section><h2>${best.enough?'Best times':'Closest times'}</h2><div class="sched-filters"><label>Session<select data-control="duration" data-focus="duration">${[2,3,4,6,8].map(n=>option(n,`${n/2} hour${n===2?'':'s'}`,this.duration)).join('')}</select></label><label>Players needed<select data-control="minimum" data-focus="minimum">${this.roster.map((_,i)=>i+1).filter(n=>n>=2).map(n=>option(n,n===this.roster.length?`Everyone (${n})`:n,this.minimum)).join('')}</select></label></div><p class="hint">${this.dirty?'Includes your unsaved changes.':best.enough?'Same players for the entire session.':`No ${this.minimum}-player window yet.`}</p><div class="sched-results">${this.resultsHTML()}</div></section>
       <section class="sched-responses"><h2>${responded} of ${this.roster.length} responded</h2><p class="hint">For the week shown in your time zone.</p>${this.roster.map((id,i)=>`<div class="sched-person"><span>${esc(shortName(id))}${id===this.who?' · you':''}</span><span>${{unknown:'Not answered',partial:'Partly entered',available:'✓ Added times',unavailable:'Unavailable'}[states[i]]}</span></div>`).join('')}</section></aside></div>
       <p class="hint sched-footnote">Shared with the group. Choose your own player name; name selection does not require an account. Availability is not a booking.</p></div>`;
     this.bind();
-    const calendar=root.querySelector('.sched-calendar-scroll');if(calendar)calendar.scrollLeft=calendarScroll;
     if(focus)root.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
   }
-  calendarHTML(dates,records) {
-    const slots=dates.map(d=>daySlots(d,this.zone,this.evening)), length=Math.max(...slots.map(a=>a.length));
-    let html='<div class="sched-time">'+(this.evening?'8–11<br>PM':'Time')+'</div>'+dates.map(d=>{
-      const evening=daySlots(d,this.zone,true),start=evening[0],end=evening.at(-1)+HALF_HOUR;
-      const selected=covers(this.draft?.intervals||[],start,end),partial=!selected&&clipIntervals(this.draft?.intervals||[],start,end).length>0;
-      const label=this.labelDay(d).split(',')[0],number=Number(d.slice(-2));
-      const content=`<span>${esc(label)}</span><strong>${number}</strong>`;
-      return this.mode==='mine'?`<button type="button" class="sched-day ${selected?'sched-selected':''} ${partial?'sched-partial':''}" data-toggle-day="${d}" data-focus="day-${d}" aria-pressed="${selected}" aria-label="${esc(this.labelDay(d,true))}, 8–11 PM: ${selected?'available; tap to turn off':partial?'partly available; tap for full evening':'tap to mark available'}" ${this.canEdit()&&end>Date.now()?'':'disabled'}>${content}<span>${selected?'✓ Yes':partial?'Partial':'+ Yes'}</span></button>`:`<div class="sched-day">${content}</div>`;
-    }).join('');
-    for(let i=0;i<length;i++) {
-      const ref=slots.find(s=>s[i]!==undefined)?.[i];
-      html+=`<div class="sched-time">${i%2===0?esc(this.labelTime(ref)):''}</div>`;
-      for(let day=0;day<7;day++) {
-        const t=slots[day][i];if(t===undefined){html+='<div></div>';continue;}
-        const selected=covers(this.draft?.intervals||[],t,t+HALF_HOUR),group=this.mode==='group';
-        const people=this.roster.filter(id=>covers(records[id]?.intervals||[],t,t+HALF_HOUR));
-        const past=t+HALF_HOUR<=Date.now(), highlight=this.highlight&&t>=this.highlight.start&&t<this.highlight.end;
-        html+=`<button type="button" class="sched-cell ${group?'sched-heat':''} ${selected&&!group?'sched-selected':''} ${highlight?'sched-highlight':''}" data-slot="${t}" data-day="${day}" data-focus="slot-${t}" style="--heat:${Math.round(people.length/Math.max(this.roster.length,1)*60)}%" ${!group?`aria-pressed="${selected}"`:''} aria-label="${esc(this.labelDay(dates[day])+' '+this.labelTime(t,true)+' to '+this.labelTime(t+HALF_HOUR,true)+': '+(group?people.length+' players available':selected?'available':'not selected'))}" ${!group&&(!this.canEdit()||past)?'disabled':''}>${group?people.length:selected?'✓':''}</button>`;
-      }
-    }
-    return html;
+  eveningBounds(date) {
+    const slots=daySlots(date,this.zone,true);
+    return [slots[0],slots.at(-1)+HALF_HOUR];
   }
-  mobileHTML(dates,records) {
-    if(this.mode==='group')return '<p class="hint">The best shared windows and player names are listed below.</p>';
+  calendarHTML(dates,records) {
+    return dates.map(date=>{
+      const [start,end]=this.eveningBounds(date),group=this.mode==='group';
+      const selected=covers(this.draft?.intervals||[],start,end);
+      const partial=!selected&&clipIntervals(this.draft?.intervals||[],start,end).length>0;
+      const people=this.roster.filter(id=>covers(records[id]?.intervals||[],start,end));
+      const some=this.roster.filter(id=>!people.includes(id)&&clipIntervals(records[id]?.intervals||[],start,end).length>0);
+      const past=end<=Date.now(),highlight=this.highlight&&this.highlight.start<end&&this.highlight.end>start;
+      const state=selected?'✓ Available':partial?'Some time':past?'Past':'Tap to add';
+      return `<button type="button" class="sched-day ${group?'sched-heat':selected?'sched-selected':partial?'sched-partial':''} ${highlight?'sched-highlight':''}"
+        ${group?`data-group-day="${date}"`:`data-toggle-day="${date}" aria-pressed="${selected}"`}
+        data-focus="day-${date}" style="--heat:${Math.round(people.length/Math.max(this.roster.length,1)*60)}%"
+        aria-label="${esc(this.labelDay(date,true))}, 8–11 PM: ${group?people.length+' available all evening'+(some.length?', '+some.length+' available part of the evening':''):selected?'available; tap to turn off':partial?'partly available; tap for full evening':past?'past':!this.who?'pick your name first':'tap to mark available'}"
+        ${!group&&(!this.canEdit()||past)?'disabled':''}>
+        <span>${esc(this.labelDay(date).split(',')[0])}</span><strong>${Number(date.slice(-2))}</strong>
+        <span class="sched-block-time">8–11 PM</span><span class="sched-block-state">${group?people.length+' free':state}</span>
+        ${group&&some.length?`<small>+${some.length} partial</small>`:''}
+      </button>`;
+    }).join('');
+  }
+  customTimesHTML(dates) {
     return dates.map(date=>{
       const [s,e]=[daySlots(date,this.zone)[0],daySlots(addDays(date,1),this.zone)[0]], periods=clipIntervals(this.draft?.intervals||[],s,e);
       return `<div class="sched-dayrow"><div><strong>${esc(this.labelDay(date,true))}</strong>${periods.length?periods.map(([a,b])=>`<div class="sched-period"><span>✓ ${esc(this.labelRange(a,b))}</span><button class="btn ghost" data-remove="${a},${b}" aria-label="Remove ${esc(this.labelDay(date)+' '+this.labelRange(a,b))}" ${this.canEdit()?'':'disabled'}>×</button></div>`).join(''):`<p class="hint">${this.draft?.answered?'No availability':'Not entered'}</p>`}</div><button class="btn ghost" data-add-day="${date}" ${this.canEdit()&&e>Date.now()?'':'disabled'}>+ Add</button></div>`;
@@ -207,7 +206,7 @@ export class Scheduler {
   }
   toggleDay(date) {
     if(!this.canEdit())return;
-    const slots=daySlots(date,this.zone,true),start=slots[0],end=slots.at(-1)+HALF_HOUR;
+    const [start,end]=this.eveningBounds(date);
     if(end<=Date.now())return;
     const selected=covers(this.draft.intervals,start,end);
     this.edit(replaceRange(this.draft.intervals,start,end,selected?[]:[[start,end]]));
@@ -218,25 +217,20 @@ export class Scheduler {
       const c=el.dataset.control;
       if(c==='who'){this.who=el.value;store.set('schedulePlayer',this.who);this.resetDraft();}
       else if(c==='zone'){this.zone=el.value;store.set('scheduleZone',this.zone);this.resetDraft();}
-      else if(c==='allhours')this.evening=!el.checked;
       else this[c]=+el.value;
       this.render();
     }));
     root.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{this.mode=b.dataset.mode;this.form=null;this.render();}));
     root.querySelectorAll('[data-toggle-day]').forEach(b=>b.addEventListener('click',()=>this.toggleDay(b.dataset.toggleDay)));
+    root.querySelectorAll('[data-group-day]').forEach(b=>b.addEventListener('click',()=>{
+      const [start,end]=this.eveningBounds(b.dataset.groupDay);this.highlight={start,end};this.showDetail(start,end);this.render();
+    }));
     root.querySelectorAll('[data-add-day]').forEach(b=>b.addEventListener('click',()=>this.openForm(b.dataset.addDay)));
     root.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{const [s,e]=b.dataset.remove.split(',').map(Number);this.edit(replaceRange(this.draft.intervals,s,e,[]));}));
     root.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>this.action(b.dataset.action)));
     root.querySelectorAll('[data-result]').forEach(b=>b.addEventListener('click',()=>{
       this.highlight=this.results[+b.dataset.result];this.mode='group';this.form=null;this.showDetail(this.highlight.start,this.highlight.end);this.render();
     }));
-    root.querySelectorAll('[data-slot]').forEach(b=>{
-      b.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||this.mode!=='mine'||!this.canEdit()||b.disabled)return;
-        e.preventDefault();this.drag={start:+b.dataset.slot,day:b.dataset.day,end:+b.dataset.slot,base:structuredClone(this.draft),add:!covers(this.draft.intervals,+b.dataset.slot,+b.dataset.slot+HALF_HOUR)};this.paint(+b.dataset.slot);});
-      b.addEventListener('pointerenter',()=>{if(this.drag&&b.dataset.day===this.drag.day&&!b.disabled)this.paint(+b.dataset.slot);});
-      b.addEventListener('click',e=>{const t=+b.dataset.slot;if(this.mode==='group'){this.highlight={start:t,end:t+HALF_HOUR};this.showDetail(t,t+HALF_HOUR);this.render();}
-        else if(e.detail===0||e.pointerType!=='mouse'){const on=covers(this.draft.intervals,t,t+HALF_HOUR);this.edit(replaceRange(this.draft.intervals,t,t+HALF_HOUR,on?[]:[[t,t+HALF_HOUR]]));}});
-    });
     const f=root.querySelector('form');if(f){
       f.elements.day.addEventListener('change',()=>this.openForm(f.elements.day.value));
       f.elements.start.addEventListener('change',()=>this.form.start=+f.elements.start.value);
@@ -248,17 +242,16 @@ export class Scheduler {
       });
     }
   }
-  paint(t) {
-    this.drag.end=t;const s=Math.min(t,this.drag.start),e=Math.max(t,this.drag.start)+HALF_HOUR;
-    this.draft.intervals=replaceRange(this.drag.base.intervals,s,e,this.drag.add?[[s,e]]:[]);
-    this.element.querySelectorAll('[data-slot]').forEach(b=>{const v=+b.dataset.slot,on=covers(this.draft.intervals,v,v+HALF_HOUR);b.classList.toggle('sched-selected',on);b.setAttribute('aria-pressed',String(on));b.textContent=on?'✓':'';});
-  }
-  finishDrag() {if(!this.drag)return;this.undo=this.drag.base;this.drag=null;this.edit(this.draft.intervals,true,false);}
-  cancelDrag() {if(!this.drag)return;this.draft=this.drag.base;this.drag=null;this.render();}
   showDetail(start,end) {
-    const records=this.displayedRecords(),available=[],unavailable=[],unknown=[];
-    for(const id of this.roster)(covers(records[id]?.intervals||[],start,end)?available:covers(records[id]?.responses||[],start,end)?unavailable:unknown).push(shortName(id));
-    this.detail=`${this.labelDay(dateAt(start,this.zone))} ${this.labelRange(start,end)}. Available: ${available.join(', ')||'none'}.`+
+    const records=this.displayedRecords(),available=[],partial=[],unavailable=[],unknown=[];
+    for(const id of this.roster) {
+      const intervals=clipIntervals(records[id]?.intervals||[],start,end);
+      if(covers(intervals,start,end))available.push(shortName(id));
+      else if(intervals.length)partial.push(shortName(id)+' ('+intervals.map(([s,e])=>this.labelRange(s,e)).join(', ')+')');
+      else (covers(records[id]?.responses||[],start,end)?unavailable:unknown).push(shortName(id));
+    }
+    this.detail=`${this.labelDay(dateAt(start,this.zone))} ${this.labelRange(start,end)}. Available throughout: ${available.join(', ')||'none'}.`+
+      (partial.length?' Available part of the time: '+partial.join(', ')+'.':'')+
       (unavailable.length?' Unavailable: '+unavailable.join(', ')+'.':'')+(unknown.length?' Not answered: '+unknown.join(', ')+'.':'');
   }
   async action(action) {

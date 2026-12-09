@@ -89,3 +89,39 @@ test('default evenings remain six half-hours across daylight saving changes',()=
     assert.equal(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric'}).format(slots[0]),'8 PM');
   }
 });
+
+test('evening overlap distinguishes full, partial, unavailable, and unanswered players',t=>{
+  const {s}=setup(t);const date=addDays(s.week,10),[start,end]=s.eveningBounds(date);
+  s.week=addDays(s.week,7);s.resetDraft();
+  s.records[roster[0]]={version:1,intervals:[[start,end]],responses:[[start,end]]};
+  s.records[roster[1]]={version:1,intervals:[[start,start+4*HALF_HOUR]],responses:[[start,end]]};
+  s.records[roster[2]]={version:1,intervals:[],responses:[[start,end]]};
+  s.showDetail(start,end);
+  assert.ok(s.detail.includes('Available throughout: '+roster[0].split('#')[0]));
+  assert.ok(s.detail.includes('Available part of the time: '+roster[1].split('#')[0]));
+  assert.ok(s.detail.includes('Unavailable: '+roster[2].split('#')[0]+'.'));
+  assert.ok(s.detail.includes('Not answered: '+roster[3].split('#')[0]));
+  s.mode='group';const markup=s.calendarHTML([date],s.records);
+  assert.match(markup,/1 available all evening, 1 available part of the evening/);
+});
+
+test('rapid whole-day toggles save only the final choice',async t=>{
+  const {s}=setup(t);const date=addDays(s.week,10);
+  s.week=addDays(s.week,7);s.resetDraft();
+  s.toggleDay(date);s.toggleDay(date);s.toggleDay(date);
+  let payload;s.request=async options=>{payload=JSON.parse(options.body);return {ok:true,status:200,data:{record:receipt(s,payload)}};};
+  await s.save();assert.deepEqual(payload.intervals,[s.eveningBounds(date)]);assert.equal(s.dirty,false);
+});
+
+
+test('shared refresh updates the selected evening detail along with the counts',async t=>{
+  const {s}=setup(t);const [start,end]=s.eveningBounds(addDays(s.week,3));
+  s.mode='group';s.highlight={start,end};
+  s.records[roster[1]]={version:1,intervals:[],responses:[[start,end]]};s.showDetail(start,end);
+  assert.ok(s.detail.includes('Unavailable: '+roster[1].split('#')[0]));
+  const records=structuredClone(s.records);
+  records[roster[1]]={version:2,intervals:[[start,end]],responses:[[start,end]]};
+  s.request=async()=>({ok:true,status:200,data:{roster,records}});
+  await s.load();assert.ok(s.detail.includes('Available throughout: '+roster[1].split('#')[0]));
+  assert.ok(!s.detail.includes('Unavailable: '+roster[1].split('#')[0]));
+});
