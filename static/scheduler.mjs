@@ -138,7 +138,7 @@ export class Scheduler {
   render() {
     const root=this.element;if(!root?.isConnected)return;
     const focus=document.activeElement?.closest('[data-focus]')?.dataset.focus;
-    const dates=this.view==='month'?this.monthDates():Array.from({length:14},(_,i)=>addDays(this.period,i));
+    const dates=this.visibleDates();
     const records=this.displayedRecords();
     if(this.ready&&(!this.highlight||!dates.includes(dateAt(this.highlight.start,this.zone))))this.selectDefaultDay();
     const monthView=this.view==='month', locked=this.dirty||this.saving;
@@ -158,10 +158,11 @@ export class Scheduler {
       <div class="sched-calendar ${monthView?'sched-month':''}" role="group" aria-label="${monthView?'Monthly':'Two-week'} evening availability">${monthView?['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<span class="sched-weekday">${d}</span>`).join(''):''}${this.calendarHTML(dates,records)}</div>
       ${this.playersHTML()}
       <p class="sched-detail" role="status" aria-live="polite">${esc(this.detail)}</p>
-      </section><aside class="sched-aside">${this.dateStatusHTML(records)}</aside></div></div>`;
+      </section><aside class="sched-aside">${this.dateStatusHTML(records,dates)}</aside></div></div>`;
     this.bind();
     if(focus)root.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
   }
+  visibleDates() {return this.view==='month'?this.monthDates():Array.from({length:14},(_,i)=>addDays(this.period,i));}
   monthDates() {
     const first=this.month, day=(new Date(first+'T12:00:00Z').getUTCDay()+6)%7;
     const last=addDays(this.shiftMonth(1),-1), count=Number(last.slice(-2));
@@ -181,10 +182,10 @@ export class Scheduler {
     return this.canEdit()&&end<=Date.now()+98*DAY&&start>=Date.now()-42*DAY&&
       (!(this.dirty||this.saving)||(date>=this.week&&date<addDays(this.week,7)));
   }
-  dateStatusHTML(records=this.displayedRecords()) {
+  dateStatusHTML(records=this.displayedRecords(),dates=this.visibleDates()) {
     if(!this.highlight)return '';
     const {start,end}=this.highlight,available=this.roster.filter(id=>covers(records[id]?.intervals||[],start,end));
-    return `<section class="sched-responses" aria-label="Player availability for selected date" aria-live="polite"><h2>${esc(this.labelDay(dateAt(start,this.zone),true))}</h2><p class="hint">${available.length} available · 8–11 PM ET</p>${this.roster.map(id=>{
+    return `<section class="sched-responses" aria-label="Player availability for selected date" aria-live="polite"><h2><select aria-label="View availability for date" data-control="inspectDate" data-focus="inspectDate">${dates.map(date=>option(date,this.labelDay(date,true),dateAt(start,this.zone))).join('')}</select></h2><p class="hint">${available.length} available · 8–11 PM ET</p>${this.roster.map(id=>{
       const free=available.includes(id),unavailable=covers(records[id]?.unavailable||[],start,end);
       return `<div class="sched-person"><span>${esc(shortName(id))}${id===this.who?' · you':''}</span><span class="${free?'sched-responded':unavailable?'sched-unavailable':'sched-pending'}">${free?'✓ Available':unavailable?'✕ Unavailable':'Not answered'}</span></div>`;
     }).join('')}</section>`;
@@ -209,7 +210,7 @@ export class Scheduler {
       const past=end<=Date.now(),highlight=this.highlight&&this.highlight.start<end&&this.highlight.end>start;
       const outside=this.view==='month'&&date.slice(0,7)!==this.month.slice(0,7);
       const state=selected?'✓ Available':unavailable?'✕ Unavailable':past?'Past':'Not answered';
-      return `${this.view!=='month'&&index%7===0?`<div class="sched-week-label">${esc(this.labelDay(date))} – ${esc(this.labelDay(addDays(date,6)))}</div>`:''}<button type="button" class="sched-day ${group?'sched-heat':selected?'sched-selected':''} ${unavailable?'sched-day-unavailable':''} ${highlight?'sched-highlight':''} ${people.length>=5?'sched-ready':''} ${outside?'sched-outside':''}"
+      return `${this.view!=='month'&&index%7===0?`<div class="sched-week-label">${esc(this.labelDay(date))} – ${esc(this.labelDay(addDays(date,6)))}</div>`:''}<button type="button" class="sched-day ${group?'sched-heat':selected?'sched-selected':''} ${unavailable?'sched-day-unavailable':groupEditing&&selected?'sched-day-available':''} ${highlight?'sched-highlight':''} ${people.length>=5?'sched-ready':''} ${outside?'sched-outside':''}"
         ${group?`data-group-day="${date}" ${groupEditing?`aria-pressed="${selected}"`:''}`:`data-toggle-day="${date}" aria-pressed="${selected}"`}
         data-focus="day-${date}" style="--heat:${Math.round(people.length/Math.max(this.roster.length,1)*60)}%"
         aria-label="${esc(this.labelDay(date,true))}, 8–11 PM ${esc(this.zoneLabel())}: ${group?people.length+' available all evening'+(groupEditing?'; your response: '+ownLabel:''):past?'past':!this.who?'pick your name first':ownLabel}"
@@ -238,6 +239,10 @@ export class Scheduler {
     root.querySelectorAll('[data-control]').forEach(el=>el.addEventListener('change',()=>{
       const c=el.dataset.control;
       if(c==='who'){this.who=el.value;store.set('schedulePlayer',this.who);this.resetDraft();}
+      else if(c==='inspectDate'){
+        const [start,end]=this.eveningBounds(el.value);
+        this.highlight={start,end};this.showDetail(start,end);
+      }
       else this[c]=+el.value;
       this.render();
     }));

@@ -98,8 +98,9 @@
  .sched-month .sched-day strong{font-size:18px}
  .sched-month .sched-block-state,.sched-month .sched-count{font-size:10px}
  .sched-month .sched-day small{font-size:8px}
- .sched-navigation{justify-content:space-between}
- .sched-navigation>strong{order:-1;flex-basis:100%;font-size:16px;padding-bottom:8px}
+ .sched-week .sched-navigation{flex:1 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .sched-navigation .btn{min-width:0;padding:6px 3px;font-size:12px;white-space:normal}
+ .sched-navigation>strong{order:-1;grid-column:1/-1;font-size:16px;padding-bottom:8px}
  .sched-navigation .tabs{width:100%;margin-top:8px}
 }
 
@@ -110,4 +111,7 @@
 .sched-person span.sched-unavailable {color:var(--negative);font-weight:600}
 .sched-day.sched-day-unavailable {border-color:var(--negative)}
 .sched-day.sched-day-unavailable .sched-own-state {color:var(--negative);font-weight:700}
-.sched-day.sched-ready .sched-own-state {color:#fff}
+.sched-day.sched-day-available {border-color:var(--positive)}
+.sched-day.sched-day-available .sched-own-state {color:var(--positive);font-weight:700}
+.sched-day.sched-ready.sched-day-available {border-color:#86efac}
+.sched-day.sched-ready.sched-day-available .sched-own-state {color:#86efac}
