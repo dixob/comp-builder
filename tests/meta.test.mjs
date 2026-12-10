@@ -59,7 +59,7 @@ function fixture(tier) {
     async setAlarm() {}, async deleteAlarm() {},
   } }, env);
   env.STATE = { idFromName: name => name, get: () => hub };
-  return { env, values, writes, state };
+  return { env, values, writes, state, hub };
 }
 
 async function scheduled(env) {
@@ -70,7 +70,7 @@ async function scheduled(env) {
 
 for (const tier of [undefined, 'diamond_plus']) {
   test(`scheduled refresh requests ${tier || 'default Emerald+'} and preserves source metadata`, async t => {
-    const { env, values, state } = fixture(tier);
+    const { env, values, state, hub, writes } = fixture(tier);
     const requested = [];
     t.mock.method(globalThis, 'fetch', async input => {
       const url = new URL(input);
@@ -83,7 +83,7 @@ for (const tier of [undefined, 'diamond_plus']) {
     await scheduled(env);
     assert.equal(requested[0].searchParams.get('tier'), tier || 'emerald_plus');
     assert.equal(requested[0].pathname, '/api/na/champions/ranked');
-    const saved = JSON.parse(values.get('state'));
+    const saved = await hub.readSnapshot();
     assert.equal(saved.meta.tier, tier || 'emerald_plus');
     assert.equal(saved.meta.region, 'na');
     assert.equal(saved.meta.patch, meta.patch);
@@ -93,7 +93,10 @@ for (const tier of [undefined, 'diamond_plus']) {
     assert.equal(saved.lastMetaRefresh, saved.meta.fetchedAt);
     assert(Date.parse(saved.meta.fetchedAt) >= started);
     assert(Date.parse(saved.meta.fetchedAt) <= Date.now());
-    assert.deepEqual(JSON.parse(values.get('data')).meta, saved.meta);
+    assert.deepEqual(JSON.parse(values.get('data')).meta.champions, saved.meta.champions);
+    const live = await (await worker.fetch(new Request('https://compy.example/data'),env)).json();
+    assert.deepEqual(live.meta,saved.meta);
+    writes.length=0;await scheduled(env);assert.deepEqual(writes,[]);
   });
 }
 

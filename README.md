@@ -86,7 +86,10 @@ incrementally — a **Refresh** button appears in the header and resumes
 persisted match discovery and ingestion. A single Durable Object owns the
 history; pending work continues in bounded batches, including background
 alarms. Player-history sweeps start every 15 minutes and queue the whole roster
-before processing bounded batches. OP.GG meta and Data Dragon names refresh on a daily cron. The static
+before processing bounded batches. KV snapshots publish only when roster, stats,
+configuration, or meta content changes; scan progress and refresh-only timestamps
+remain in the Durable Object. Per-key publication fingerprints survive restarts,
+and failed publications retry without rewriting successful keys. OP.GG meta and Data Dragon names refresh on a daily cron. The static
 `data/*.json` files remain the fallback whenever the worker is unreachable.
 
 One-time deploy (needs a Riot **Personal** API key — dev keys expire daily):

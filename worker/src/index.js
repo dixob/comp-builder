@@ -281,6 +281,34 @@ function deriveData(state) {
   };
 }
 
+// KV is a content snapshot, not the ingestion heartbeat. Keep refresh progress
+// authoritative in the Durable Object without republishing identical app data.
+async function snapshotFingerprint(key, snapshot) {
+  const content = structuredClone(snapshot);
+  delete content.lastRefresh;
+  delete content.lastMetaRefresh;
+  delete content.ingest;
+  const policy = history => {
+    const h = history?.summary || history;
+    return h ? {policy:h.policy, queue:h.queue, cutoff:h.cutoff} : undefined;
+  };
+  content.history = policy(content.history);
+  if (key === 'data' && content.players) {
+    delete content.players.generatedAt;
+    content.players.history = policy(content.players.history);
+  }
+  if (content.meta) {
+    delete content.meta.fetchedAt;
+    delete content.meta.analyzedAt;
+  }
+  // Object insertion order is not a data change; array order remains meaningful.
+  const serialized = JSON.stringify(content, (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(k => [k,value[k]])) : value);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(serialized));
+  return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
 async function saveState(env, state) {
   await env.KV.put("state", JSON.stringify(state));
   await env.KV.put("data", JSON.stringify(deriveData(state)));
@@ -1176,18 +1204,40 @@ export class StateHub {
     await this.commit(state);
     return state;
   }
+  async publishSnapshots(snapshots) {
+    const result = {written:[], unchanged:[], failed:[]};
+    for (const [key,snapshot] of Object.entries(snapshots)) {
+      try {
+        const marker = 'kv-publication-v1:'+key;
+        const fingerprint = await snapshotFingerprint(key,snapshot);
+        let previous = await this.ctx.storage.get(marker);
+        if (!previous) {
+          // Bootstrap from the existing publication once, including after an
+          // upgrade. Do not spend writes merely to initialize tracking.
+          const existing = await this.env.KV.get(key,'json');
+          if (existing) previous = await snapshotFingerprint(key,existing);
+          if (previous) await this.ctx.storage.put(marker,previous);
+        }
+        if (previous === fingerprint) { result.unchanged.push(key); continue; }
+        await this.env.KV.put(key,JSON.stringify(snapshot));
+        // Advance only after a successful publication; failed keys retry on
+        // the next refresh, while successful keys remain independently saved.
+        await this.ctx.storage.put(marker,fingerprint);
+        result.written.push(key);
+      } catch (e) {
+        result.failed.push(key);
+        console.error('Compy snapshot publication failed:',key,e.message);
+      }
+    }
+    console.log('KV snapshot publication',JSON.stringify(result));
+  }
   async commit(state) {
     await this.writeSnapshot(state);
-    // KV remains a published read snapshot for chat/counter/fearless paths.
-    // Failed publication cannot undo the authoritative durable commit.
-    try {
-      // The event log belongs only in durable storage. A ledger-free KV backup
-      // advertises legacy format so a disaster reimport can never rebuild empty.
-      const published = { ...state, history: { version: 0, complete: false,
-        source: 'durable-object', summary: historyStatus(state) }, ingest: undefined };
-      await this.env.KV.put('state', JSON.stringify(published));
-      await this.env.KV.put('data', JSON.stringify(deriveData(state)));
-    } catch (e) { console.error('Compy snapshot publication failed:', e.message); }
+    // The event log belongs only in durable storage. A ledger-free KV backup
+    // advertises legacy format so a disaster reimport can never rebuild empty.
+    const published = { ...state, history: { version: 0, complete: false,
+      source: 'durable-object', summary: historyStatus(state) }, ingest: undefined };
+    await this.publishSnapshots({state:published, data:deriveData(state)});
     const evaluationPending = await this.reconcileEvaluation(state);
     const i = state.ingest, now = Date.now();
     const readyAt = [

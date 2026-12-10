@@ -390,3 +390,80 @@ test('delivery retries preserve the original server score after the website and 
  assert(record.automatic.receivedAt>record.automatic.computedAt);
  assert(!h.draftStored.has('evaluationPending'));
 });
+
+test('idle scheduled scans, continuation batches, and restarts make no KV writes',async t=>{
+  const state=seed();completeDiscovery(state);
+  for(const d of Object.values(state.ingest.discovery))d.coveredThrough-=3600;
+  const h=harness(state);await h.hub.load();const writes=[];
+  t.mock.method(h.env.KV,'put',async(k,v)=>{writes.push(k);h.kv.set(k,v);});
+  t.mock.method(globalThis,'fetch',async()=>response([]));
+  const tasks=[];await worker.scheduled({cron:'*/15 * * * *'},h.env,{waitUntil(p){tasks.push(p);}});await Promise.all(tasks);
+  let saved=await h.hub.readSnapshot();
+  for(let n=0;n<5&&Object.values(saved.ingest.discovery).some(d=>d.scan);n++){
+    await h.hub.alarm();saved=await h.hub.readSnapshot();
+  }
+  assert.equal(historyStatus(saved).complete,true);
+  assert.notEqual(saved.lastRefresh,state.lastRefresh);
+  assert.deepEqual(writes,[]);
+  const fresh=new StateHub({storage:h.storage},h.env);
+  await fresh.fetch(request('/refresh'));
+  assert.deepEqual(writes,[]);
+  const live=await (await fresh.fetch(request('/data'))).json();
+  assert.equal(live.players.generatedAt,saved.lastRefresh);
+});
+
+test('publication tracking bootstraps from existing KV without rewriting snapshots',async t=>{
+  const h=harness(seed());await h.hub.load();
+  h.stored.delete('kv-publication-v1:state');h.stored.delete('kv-publication-v1:data');
+  const writes=[];t.mock.method(h.env.KV,'put',async k=>writes.push(k));
+  await new StateHub({storage:h.storage},h.env).commit(await h.hub.readSnapshot());
+  assert.deepEqual(writes,[]);
+  assert(h.stored.has('kv-publication-v1:data'));
+});
+
+test('an ingested recorded match publishes changed stats, and the next unchanged refresh does not',async t=>{
+  const state=seed();state.history.matches={};rebuildHistory(state);completeDiscovery(state);
+  const h=harness(state);await h.hub.load();const writes=[];
+  t.mock.method(h.env.KV,'put',async(k,v)=>{writes.push(k);h.kv.set(k,v);});
+  const pending=await h.hub.readSnapshot();pending.ingest.pending=[match.metadata.matchId];await h.hub.writeSnapshot(pending);
+  t.mock.method(globalThis,'fetch',async input=>{
+    const url=new URL(input);
+    if(url.pathname.endsWith('/'+match.metadata.matchId))return response(match);
+    if(url.pathname.includes('champion-masteries')){
+      const player=players.players.find(p=>url.pathname.endsWith('/'+p.puuid));
+      return response((player?.mastery||[]).map(m=>({championId:m.championId,championLevel:m.level,championPoints:m.points})));
+    }
+    return response([]);
+  });
+  const result=await (await h.hub.fetch(request('/refresh'))).json();assert.equal(result.added,1);
+  assert(writes.includes('state'));assert(writes.includes('data'));
+  assert.equal(JSON.parse(h.kv.get('data')).profiles.matchCount,1);
+  let saved=await h.hub.readSnapshot();
+  for(let n=0;n<8&&saved.ingest.profilePending.length;n++){await h.hub.alarm();saved=await h.hub.readSnapshot();}
+  writes.length=0;await h.hub.fetch(request('/refresh'));assert.deepEqual(writes,[]);
+});
+
+test('timestamp and progress changes are skipped while meta and roster changes publish',async t=>{
+  const h=harness(seed());await h.hub.load();const writes=[];
+  t.mock.method(h.env.KV,'put',async(k,v)=>{writes.push(k);h.kv.set(k,v);});
+  let state=await h.hub.readSnapshot();state.meta=JSON.parse(fs.readFileSync(new URL('data/meta.json',root)));
+  await h.hub.commit(state);assert.deepEqual(writes,['state','data']);writes.length=0;
+  state.lastRefresh=new Date().toISOString();state.lastMetaRefresh=state.lastRefresh;
+  state.meta.fetchedAt=state.lastRefresh;state.meta.analyzedAt=state.lastRefresh;
+  state.ingest.lastAttempt=state.lastRefresh;state.ingest.error='transport retry';
+  await h.hub.commit(state);assert.deepEqual(writes,[]);
+  state.config.riotIds=state.config.riotIds.slice(1);
+  await h.hub.commit(state);assert.deepEqual(writes,['state','data']);
+});
+
+test('failed publication retries only the failed snapshot after object recreation',async t=>{
+  const h=harness(seed());await h.hub.load();const writes=[];
+  let fail=true;t.mock.method(h.env.KV,'put',async(k,v)=>{writes.push(k);if(k==='data'&&fail)throw new Error('test storage failure');h.kv.set(k,v);});
+  const changed=await h.hub.readSnapshot();changed.config.riotIds=changed.config.riotIds.slice(1);
+  await h.hub.commit(changed);assert.deepEqual(writes,['state','data']);
+  assert.deepEqual((await h.hub.readSnapshot()).config.riotIds,changed.config.riotIds);
+  writes.length=0;fail=false;
+  const fresh=new StateHub({storage:h.storage},h.env);await fresh.commit(await fresh.readSnapshot());
+  assert.deepEqual(writes,['data']);writes.length=0;
+  await fresh.commit(await fresh.readSnapshot());assert.deepEqual(writes,[]);
+});
