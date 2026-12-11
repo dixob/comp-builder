@@ -8,6 +8,7 @@ const html = fs.readFileSync(new URL('index.html', root), 'utf8');
 const script = html.match(/<script>\s*"use strict";([\s\S]*?)<\/script>/)[1];
 const source = '"use strict";' + script.slice(0, script.lastIndexOf('(async () => {'));
 const players = JSON.parse(fs.readFileSync(new URL('tests/fixtures/historical-players.json', root), 'utf8'));
+players.leaderboard = JSON.parse(fs.readFileSync(new URL('data/players.json', root), 'utf8')).leaderboard;
 const meta = JSON.parse(fs.readFileSync(new URL('data/meta.json', root), 'utf8'));
 const run = (context, code) => vm.runInContext(code, context);
 
@@ -145,7 +146,7 @@ test('results and sortable table headers expose native keyboard buttons', () => 
   run(ctx, 'renderProfilePane()');
   assert.equal((elements.get('#ranked').innerHTML.match(/<button[^>]+data-sort-button=/g) || []).length, 7);
   run(ctx, 'renderBoardPane()');
-  assert.equal((elements.get('#ranked').innerHTML.match(/<button[^>]+data-lbsort-button=/g) || []).length, 7);
+  assert.equal((elements.get('#ranked').innerHTML.match(/<button[^>]+data-lbsort-button=/g) || []).length, 8);
   assert.match(elements.get('#ranked').innerHTML, /<button[^>]+aria-label="Open /);
 });
 
@@ -187,4 +188,43 @@ test('history scoreboards expand and collapse with Enter and Space', () => {
   assert.equal(run(ctx, 'mhOpen.size'), 0);
   assert.equal(prevented, 2);
   assert.equal(focuses, 2);
+});
+
+test('champion ratings pool scored games across roles and preserve medals on stat sorts', () => {
+  const {ctx, elements} = context();
+  const groups = new Map();
+  for (const record of players.leaderboard) {
+    if (!groups.has(record.champ)) groups.set(record.champ, []);
+    groups.get(record.champ).push(record);
+  }
+  const eligible = [...groups].filter(([,records]) => {
+    const players = new Set(records.map(r => r.rid));
+    return [...players].filter(id => records.filter(r => r.rid === id)
+      .reduce((sum,r) => sum + r.games,0) >= 5).length >= 2;
+  });
+  assert.deepEqual([...run(ctx,'contestedChampions(D.leaderboard)')].sort(),eligible.map(([id]) => id).sort());
+  const [champ, records] = [...groups].find(([,records]) => new Set(records.map(r => r.role)).size > 1
+    && [...new Set(records.map(r => r.rid))].filter(id => records.filter(r => r.rid === id)
+      .reduce((sum,r) => sum + r.games,0) >= 5).length >= 2);
+  run(ctx, `lbRole="TOP"; lbChampion="${champ}"; renderBoardPane()`);
+  assert.ok(elements.get('#ranked').innerHTML.includes(players.champions[champ].name + ' · All roles'));
+  const actual = run(ctx, 'leaderboardRows(D.leaderboard, lbRole, lbChampion)');
+  assert.equal(actual.length, new Set(records.map(r => r.rid)).size);
+  for (const row of actual) {
+    const own = records.filter(r => r.rid === row.rid);
+    const games = own.reduce((n,r) => n+r.games,0);
+    const expected = (500 + own.reduce((n,r) => n+r.scoreSum,0))/(10+games);
+    assert.equal(row.games,games);
+    assert.equal(row.rating,Number(expected.toFixed(1)));
+    assert.equal(row.rank == null,games < 5);
+  }
+  run(ctx, 'lbSort={key:"wr",dir:-1}; renderBoardPane()');
+  const first = actual.find(r => r.rank === 1);
+  assert.ok(elements.get('#ranked').innerHTML.includes(`data-lb="${first.rid}">\n    <td><span class="lb-rank g">#1`));
+  const top = run(ctx, 'leaderboardRows(D.leaderboard, "TOP", "")');
+  for (const row of top) {
+    const games = players.leaderboard.filter(r => r.rid === row.rid && r.role === 'TOP')
+      .reduce((n,r) => n + r.games,0);
+    assert.equal(row.games, games);
+  }
 });

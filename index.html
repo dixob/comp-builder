@@ -993,6 +993,12 @@
   }
   code { background: var(--layer-2); padding: 2px 7px; border-radius: 6px; font-size: 12px; color: var(--accent); }
   /* ---- leaderboard ---- */
+  .lb-controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+  .lb-controls label { display: flex; align-items: center; gap: 8px; }
+  .lb-method { margin: 8px 0 14px; color: var(--text-muted); font-size: 13px; }
+  .lb-method summary { cursor: pointer; }
+  .lb-controls .pf-switch { margin: 0; }
+  .lb-table th, .lb-table td { white-space: nowrap; }
   .lb-rank { font-weight: 700; color: var(--text-muted); }
   .lb-rank.g { color: #e8b923; }
   .lb-rank.s { color: #a8b2bd; }
@@ -3973,122 +3979,133 @@ function renderHistoryPane() {
 }
 
 // --- leaderboard -----------------------------------------------------------
-// The squad ranked by any metric. Rate-style columns (WR, KDA, DPM, CS/m)
-// aggregate every tracked game; kill participation only exists where we hold
-// both scoreboards, i.e. the five-stack feed. Click a header to re-rank;
-// medals follow the sort.
-let lbSort = { key: "wr", dir: 1 };  // dir 1 = best first (A→Z for names)
-let lbRoles = new Set();  // role filter — empty means every role counts
+let lbSort = { key: "rating", dir: 1 };
+let lbRole = "";
+let lbChampion = "";
+let lbStaticRequest = null, lbStaticSnapshot = null;
 
-function renderBoardPane() {
-  const roleSel = lbRoles.size ? lbRoles : null;
-  // The whole board is flex-only by design — solo-queue heroics never count
-  // here. In the full view that means the champ records' "440" queue slice
-  // (in the flex-only view the records already ARE that slice), and the
-  // five-stack loops skip the odd clash game.
-  const players = D.players.map(p => {
-    const t = { games: 0, wins: 0, k: 0, d: 0, as: 0, kg: 0, cs: 0, secs: 0, dmg: 0, dsecs: 0 };
-    for (const c of p.champions) {
-      const src = flexOnly ? c : c.q && c.q["440"];
-      if (!src || !src.games) continue;
-      const parts = roleSel
-        ? Object.entries(src.roles || {}).filter(([role]) => roleSel.has(role)).map(([, s]) => s)
-        : [src];
-      for (const s of parts) {
-        t.games += s.games; t.wins += s.wins;
-        t.k += s.k || 0; t.d += s.d || 0; t.as += s.a || 0; t.kg += s.kg || 0;
-        t.cs += s.cs || 0; t.secs += s.secs || 0;
-        t.dmg += s.dmg || 0; t.dsecs += s.dsecs || 0;
-      }
-    }
-    return { rid: p.riotId, t };
-  });
-  // five-stack aggregates in one pass — under a filter only the player's
-  // in-filter games count
-  const agg = {};
-  for (const g of D.stacks || []) {
-    if (g.secs < REMAKE_SECS || g.q !== 440) continue;
-    const tot = impTotals(g.us);
-    for (const r of g.us) {
-      if (roleSel && !roleSel.has(r.role)) continue;
-      const a = agg[r.rid] ??= { kpS: 0, kpN: 0 };
-      a.kpS += (r.k + r.a) / Math.max(1, tot.k);
-      a.kpN += 1;
-    }
+// An older live Worker may still serve aggregates without the per-game ratings.
+// Keep the entire board on one labeled snapshot until live ratings are available.
+function loadLeaderboardFallback() {
+  if (lbStaticRequest) return;
+  lbStaticRequest = requestJSON("data/players.json", { cache: "no-cache" })
+    .then(r => { if (r.ok && Array.isArray(r.data?.leaderboard)) lbStaticSnapshot = r.data; })
+    .catch(() => {})
+    .finally(() => {
+      lbStaticRequest = null;
+      if (page === "board" && !Array.isArray(D.leaderboard)) renderBoardPane(false);
+    });
+}
+
+const LB_MIN_GAMES = 5;
+function contestedChampions(records) {
+  const byChampion = new Map();
+  for (const { champ, rid, games } of records) {
+    if (!byChampion.has(champ)) byChampion.set(champ, new Map());
+    const players = byChampion.get(champ);
+    players.set(rid, (players.get(rid) || 0) + games);
   }
+  return [...byChampion].filter(([, players]) =>
+    [...players.values()].filter(games => games >= LB_MIN_GAMES).length >= 2
+  ).map(([champ]) => champ);
+}
 
-  const val = {
-    player: r => r.rid.split("#")[0].toLowerCase(),
-    games: r => r.t.games,
-    wr: r => r.t.games ? r.t.wins / r.t.games : null,
-    kda: r => r.t.kg ? (r.t.k + r.t.as) / Math.max(1, r.t.d) : null,
-    dpm: r => r.t.dsecs ? r.t.dmg / (r.t.dsecs / 60) : null,
-    csm: r => r.t.secs ? r.t.cs / (r.t.secs / 60) : null,
-    kp: r => { const a = agg[r.rid]; return a && a.kpN ? a.kpS / a.kpN : null; },
-  };
-  const v = val[lbSort.key] || val.wr;
-  const rows = [...players].sort((a, b) => {
-    const va = v(a), vb = v(b);
-    if (va == null || vb == null) return (va == null) - (vb == null);
-    return typeof va === "string" ? va.localeCompare(vb) * lbSort.dir : (vb - va) * lbSort.dir;
+function leaderboardRows(records, role, champion) {
+  const totals = new Map();
+  for (const record of records) {
+    if (champion ? String(record.champ) !== champion : role && record.role !== role) continue;
+    if (!totals.has(record.rid)) totals.set(record.rid, { rid: record.rid, games: 0, wins: 0, scoreSum: 0,
+      ka: 0, deaths: 0, dmg: 0, secs: 0, cs: 0, kpSum: 0, kpGames: 0 });
+    const t = totals.get(record.rid);
+    for (const key of ["games","wins","scoreSum","ka","deaths","dmg","secs","cs","kpSum","kpGames"]) t[key] += record[key];
+  }
+  const rows = [...totals.values()].map(t => ({
+    rid: t.rid, player: t.rid.split("#")[0], games: t.games, wins: t.wins, wr: t.wins / t.games,
+    rating: Number(((t.scoreSum + 500) / (t.games + 10)).toFixed(1)),
+    kda: t.ka / Math.max(1, t.deaths), csm: 60 * t.cs / t.secs, dpm: 60 * t.dmg / t.secs,
+    kp: t.kpGames ? t.kpSum / t.kpGames : null, rank: null,
+  }));
+  const qualified = rows.filter(r => r.games >= LB_MIN_GAMES).sort((a,b) => b.rating - a.rating);
+  qualified.forEach((r,i) => { r.rank = i && r.rating === qualified[i-1].rating ? qualified[i-1].rank : i+1; });
+  return rows;
+}
+
+function renderBoardPane(tryFallback = true) {
+  const pane = $("#ranked");
+  const liveRatings = Array.isArray(D.leaderboard);
+  const snapshot = liveRatings ? D : lbStaticSnapshot;
+  if (!snapshot) {
+    if (tryFallback) loadLeaderboardFallback();
+    pane.innerHTML = '<div class="empty">' + (lbStaticRequest ? 'Loading Flex rankings…' : 'Flex rankings are unavailable for this snapshot.') + '</div>';
+    return;
+  }
+  const records = snapshot.leaderboard;
+  const champions = contestedChampions(records).sort((a,b) => champName(a).localeCompare(champName(b)));
+  if (lbChampion && !champions.includes(Number(lbChampion))) lbChampion = "";
+  const rows = leaderboardRows(records, lbRole, lbChampion);
+  const { key, dir } = lbSort;
+  rows.sort((a,b) => {
+    // Medals always belong to qualified players and always reflect the rating.
+    if (key === "rating" && (a.rank == null) !== (b.rank == null)) return (a.rank == null) - (b.rank == null);
+    if (a[key] == null || b[key] == null) return (a[key] == null) - (b[key] == null);
+    const diff = key === "player" ? a.player.localeCompare(b.player) : b[key] - a[key];
+    return diff * dir || a.rid.localeCompare(b.rid);
   });
 
-  const COLS = [
-    ["player", "Player", "Click a row for the full profile"],
-    ["games", "Games", "Flex games in this ranked season"],
-    ["wr", "Win rate", "Across every tracked flex game"],
-    ["kda", "KDA", "(kills + assists) / deaths, summed over every tracked flex game"],
-    ["dpm", "DPM", "Damage to champions per minute, every tracked flex game"],
-    ["csm", "CS/m", "Creep score per minute, every tracked flex game"],
-    ["kp", "KP", "Average kill participation — flex five-stacks only"],
-  ];
-  const head = COLS.map(([k, label, tip]) =>
-    `<th class="sortable${lbSort.key === k ? " sorted" : ""}" data-lbsort="${k}" title="${tip}" aria-sort="${lbSort.key === k ? ((k === "player") === (lbSort.dir === 1) ? "ascending" : "descending") : "none"}">
-      <button type="button" class="table-action" data-lbsort-button="${k}" aria-label="Sort by ${label}">${label}${lbSort.key === k ? (lbSort.dir === 1 ? " ▼" : " ▲") : ""}</button></th>`).join("");
-  const dash = `<span class="dim">—</span>`;
-  const body = rows.map((r, i) => {
-    const wr = val.wr(r), kda = val.kda(r);
-    return `<tr data-lb="${r.rid}" title="Open ${esc(r.rid.split("#")[0])}'s profile">
-      <td><span class="lb-rank ${i === 0 ? "g" : i === 1 ? "s" : i === 2 ? "b" : ""}">${i + 1}</span></td>
-      <td><button type="button" class="table-action lb-player" aria-label="Open ${esc(r.rid.split("#")[0])}'s profile">${avatar(r.rid)}${esc(r.rid.split("#")[0])}</button></td>
-      <td>${r.t.games}g</td>
-      <td>${wr != null ? `<div class="wr-cell"><b>${pct(wr)}</b><div class="wr-bar"><div style="width:${wr * 100}%"></div></div></div>` : dash}</td>
-      <td>${kda != null ? kda.toFixed(2) : dash}</td>
-      <td>${val.dpm(r) != null ? Math.round(val.dpm(r)) : dash}</td>
-      <td>${val.csm(r) != null ? val.csm(r).toFixed(1) : dash}</td>
-      <td>${val.kp(r) != null ? pct(val.kp(r)) : dash}</td>
-    </tr>`;
+  const cols = [["player","Player"], ["rating","Rating"], ["games","Games"], ["record","W–L"], ["wr","Win rate"],
+    ["kda","KDA"], ["csm","CS/min"], ["dpm","DPM"], ["kp","KP"]];
+  const head = cols.map(([k,label]) => {
+    if (k === "record") return "<th>W–L</th>";
+    const selected = key === k;
+    const asc = k === "player" ? dir === 1 : dir === -1;
+    return `<th class="sortable${selected ? " sorted" : ""}" aria-sort="${selected ? (asc ? "ascending" : "descending") : "none"}">
+      <button type="button" class="table-action" data-lbsort-button="${k}" aria-label="Sort by ${label}">${label}${selected ? (asc ? " ▲" : " ▼") : ""}</button></th>`;
   }).join("");
-
-  const roleChips = `<div class="pf-switch" style="margin-bottom:8px">
-    <button type="button" class="pf-chip${lbRoles.size ? "" : " active"}" data-lbclear
-      title="No filter — every game counts">All roles</button>
-    ${ROLES.map(r => `<button type="button" class="pf-chip${lbRoles.has(r) ? " active" : ""}" data-lbrole="${r}"
-      title="Only count games played as ${ROLE_LABEL[r]} — combine several roles by selecting more than one">${ROLE_LABEL[r]}</button>`).join("")}
-  </div>`;
-
-  $("#ranked").innerHTML = `
-    ${roleChips}
-    <div class="hint" style="margin-bottom:10px">Flex games only. Click a column to re-rank${roleSel ? ` — counting only games played as ${[...lbRoles].map(r => ROLE_LABEL[r]).join(" / ")}` : ""}.
-      Win rate, KDA, DPM and CS/m cover every tracked flex game; KP only exists for five-stacks.
-      Filter by role to compare like for like — a support's CS/m only makes sense against other support games.</div>
-    <div class="pf-sec"><table>
-      <tr><th></th>${head}</tr>
-      ${body}
-    </table></div>`;
-  document.querySelectorAll("[data-lbsort]").forEach(th => th.addEventListener("click", () => {
-    const k = th.dataset.lbsort;
-    lbSort = lbSort.key === k ? { key: k, dir: -lbSort.dir } : { key: k, dir: 1 };
+  const body = rows.map(r => `<tr data-lb="${esc(r.rid)}">
+    <td>${r.rank == null ? '<span class="dim">Provisional</span>' : `<span class="lb-rank ${["","g","s","b"][r.rank] || ""}">#${r.rank}</span>`}</td>
+    <td><button type="button" class="table-action lb-player" aria-label="Open ${esc(r.player)}’s profile">${avatar(r.rid)}${esc(r.player)}</button></td>
+    <td><b>${r.rating.toFixed(1)}</b></td><td>${r.games}</td><td>${r.wins}–${r.games - r.wins}</td><td>${pct(r.wr)}</td>
+    <td>${r.kda.toFixed(2)}</td><td>${r.csm.toFixed(1)}</td><td>${Math.round(r.dpm)}</td><td>${r.kp == null ? "—" : pct(r.kp)}</td></tr>`).join("");
+  const roleChip = (role,label,active) => `<button type="button" class="pf-chip${active ? " active" : ""}"
+    aria-pressed="${active}" data-lbrole="${role}">${label}</button>`;
+  const qualified = rows.filter(r => r.rank != null).length;
+  const scope = lbChampion ? `${esc(champName(+lbChampion))} · All roles`
+    : ROLE_LABEL[lbRole] || "All roles";
+  pane.innerHTML = `<div class="lb-controls">
+    <div class="pf-switch" role="group" aria-label="Filter by played role">
+      ${roleChip("", "All roles", !lbChampion && !lbRole)}
+      ${ROLES.map(r => roleChip(r, ROLE_LABEL[r], !lbChampion && lbRole === r)).join("")}</div>
+    <label>Champion (all roles) <select id="lbChampion"${champions.length ? "" : " disabled"} title="Champions with at least two qualified players"><option value="">${champions.length ? "Choose a champion" : "No contested champions"}</option>
+      ${champions.map(c => `<option value="${c}"${String(c) === lbChampion ? " selected" : ""}>${esc(champName(c))}</option>`).join("")}</select></label></div>
+    <p class="hint"><strong>${scope}</strong> · Ranked Flex · ${qualified} qualified · ${rows.length - qualified} provisional.
+      ${!liveRatings ? `Saved standings from ${esc(snapshot.generatedAt.slice(0,10))}.` : ""}
+      ${snapshot.history?.complete === false ? "Match history is incomplete." : ""}</p>
+    <details class="lb-method"><summary>How ratings work</summary><p>Each game is compared with other performances on that champion in its played role.
+      Rare picks lean more on the role average. Top, mid and bot use 30% KDA, 30% CS/min and 40% DPM.
+      Jungle uses 25% KDA, 20% CS/min, 20% DPM and 35% kill participation. Support uses 35% KDA, 15% DPM and 50% kill participation.
+      Games with zero team kills share the KP weight across the other stats.</p>
+      <p>Ratings start with ten games at 50 points. Five scored games qualify for a rank, and equal displayed ratings share a rank.
+      Win rate and W–L cover the same scored games. Games under five minutes or without a known role and full core stats are excluded.</p></details>
+    ${rows.length ? `<div class="pf-sec lb-table"><table><thead><tr><th>Rank</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+      : '<div class="empty">No scored Flex games for this selection.</div>'}`;
+  document.querySelectorAll("[data-lbsort-button]").forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.lbsortButton;
+    lbSort = { key: k, dir: lbSort.key === k ? -lbSort.dir : 1 };
     renderBoardPane();
     document.querySelector(`[data-lbsort-button="${k}"]`)?.focus();
   }));
   document.querySelectorAll("[data-lbrole]").forEach(b => b.addEventListener("click", () => {
-    const r = b.dataset.lbrole;
-    lbRoles.has(r) ? lbRoles.delete(r) : lbRoles.add(r);
+    const role = b.dataset.lbrole;
+    lbChampion = "";
+    lbRole = role;
     renderBoardPane();
+    document.querySelector(`[data-lbrole="${role}"]`)?.focus();
   }));
-  const clearBtn = document.querySelector("[data-lbclear]");
-  if (clearBtn) clearBtn.addEventListener("click", () => { lbRoles.clear(); renderBoardPane(); });
+  document.querySelector("#lbChampion").addEventListener("change", e => {
+    lbChampion = e.target.value;
+    renderBoardPane();
+    document.querySelector("#lbChampion").focus();
+  });
   document.querySelectorAll("[data-lb]").forEach(tr => tr.addEventListener("click", () => {
     profilePlayer = tr.dataset.lb;
     setPage("profiles");

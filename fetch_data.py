@@ -6,6 +6,7 @@ Usage: python3 fetch_data.py            (reads config.json)
 Re-runs are cheap: individual matches are cached under data/matches/.
 """
 import json
+import subprocess
 import sys
 import time
 import urllib.error
@@ -13,7 +14,7 @@ import urllib.parse
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
-from history_policy import HISTORY_POLICY, SEASON_START, SEASON_START_MS, match_exclusion
+from history_policy import HISTORY_POLICY, SEASON_START, SEASON_START_MS, compact_match, match_exclusion
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
@@ -207,6 +208,16 @@ def group_tier(players, queue_pref=("440",)):
         return None
     scores.sort()
     return TIER_ORDER[scores[len(scores) // 2] // 4]
+
+
+def leaderboard_records(matches, players):
+    roster = [{k: player[k] for k in ("riotId", "puuid", "puuidHistory") if k in player}
+              for player in players]
+    payload = {"roster": roster, "matches": [compact_match(m) for m in matches
+                                            if m["info"]["queueId"] == 440]}
+    result = subprocess.run(["node", str(ROOT / "scripts" / "build_leaderboard.mjs")],
+                            input=json.dumps(payload), text=True, capture_output=True, check=True)
+    return json.loads(result.stdout)
 
 
 def main():
@@ -456,6 +467,7 @@ def main():
              "q": {str(q): dict(v) for q, v in s["q"].items()}}
             for (pa, a, pb, b), s in champ_pair_stats.items() if s["games"] >= 2
         ],
+        "leaderboard": leaderboard_records(matches, players),
         "stacks": sorted(stacks, key=lambda g: -g["ts"]),
     }
     (DATA / "players.json").write_text(json.dumps(out))

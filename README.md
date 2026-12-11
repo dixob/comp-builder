@@ -72,7 +72,7 @@ next update. Scheduler data is separate from match-history seeds and refreshes.
 
 ```
 cp config.example.json config.json   # add your Riot API key + accounts
-python3 fetch_data.py                # player mastery + match history (+ champion profiles)
+python3 fetch_data.py                # player history, profiles and leaderboard (requires Node.js)
 python3 fetch_meta.py                # current-patch meta win rates
 ```
 

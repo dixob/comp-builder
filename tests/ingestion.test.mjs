@@ -10,6 +10,7 @@ const players = JSON.parse(fs.readFileSync(new URL('tests/fixtures/historical-pl
 const match = JSON.parse(fs.readFileSync(new URL('tests/fixtures/recorded-flex-match.json', root)));
 const ids = JSON.parse(fs.readFileSync(new URL('tests/fixtures/recorded-match-ids.json', root)));
 const source = fs.readFileSync(new URL('worker/src/index.js', root), 'utf8')
+  .replace("'./leaderboard.mjs'",JSON.stringify(new URL('worker/src/leaderboard.mjs',root).href))
   .replace("'./scheduler.mjs'",JSON.stringify(new URL('worker/src/scheduler.mjs',root).href))
   .replace("'./scoring.generated.mjs'",JSON.stringify(new URL('worker/src/scoring.generated.mjs',root).href));
 const { StateHub, DraftHub, default: worker, compactMatch, matchExclusion, initializeHistory,

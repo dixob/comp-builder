@@ -1,3 +1,4 @@
+import { buildLeaderboard } from './leaderboard.mjs';
 import { createScorer, SCORING_SOURCE_SHA } from './scoring.generated.mjs';
 export { ScheduleHub } from './scheduler.mjs';
 
@@ -263,6 +264,9 @@ function deriveData(state) {
       ddragonVersion: state.ddragonVersion,
       champions: state.championNames,
       players,
+      leaderboard: state.history?.version === 1
+        ? buildLeaderboard(Object.values(state.history.matches || {}).filter(m => !matchExclusion(m, state.config)),
+          state.config.riotIds) : undefined,
       stacks: state.stacks || [],
       playerPairs: Object.entries(state.playerPairs)
         .map(([k, s]) => { const [a, b] = k.split("|"); return { a, b, ...s, q: s.q || {} }; }),
