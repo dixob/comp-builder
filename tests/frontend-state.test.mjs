@@ -190,7 +190,7 @@ test('history scoreboards expand and collapse with Enter and Space', () => {
   assert.equal(focuses, 2);
 });
 
-test('every qualified rating breaks down into three earned point amounts that sum to the published score', () => {
+test('every qualified rating breaks down into independent point amounts and rounds the total once', () => {
   const {ctx} = context();
   const scopes = new Set(players.leaderboard.map(r => r.role));
   const champs = new Set(players.leaderboard.map(r => String(r.champ)));
@@ -209,10 +209,23 @@ test('every qualified rating breaks down into three earned point amounts that su
       assert.equal(row.benchmarkGames, benchmark);
       assert.equal(row.points[2] === 5, row.games === benchmark);
       assert.equal(row.rating,Number(raw.reduce((a,b) => a+b,0).toFixed(1)));
-      assert.equal(row.points.reduce((sum,x) => sum+Math.round(x*10),0),Math.round(row.rating*10));
-      row.points.forEach((x,i) => assert.ok(Math.abs(x-raw[i]) < 0.1 && x >= 0 && x <= [60,35,5][i]));
+      row.points.forEach((x,i) => assert.ok(Math.abs(x-raw[i]) < 1e-10 && x >= 0 && x <= [60,35,5][i]));
     }
   }
+});
+
+test('breakdown rounding preserves earned points immediately below full experience credit', () => {
+  const {ctx} = context();
+  function display(games, benchmark) {
+    const t = {games, wins:24, scoreSum:40*games};
+    ctx.sample = t;
+    const row = run(ctx, `({...sample,...leaderboardRating(sample,${benchmark})})`);
+    ctx.row = row;
+    return {rating:row.rating, labels:Array.from(run(ctx,'row.points.map((_,i) => leaderboardPointText(row,i))'))};
+  }
+  assert.deepEqual(display(49,50), {rating:49.1,labels:['29.49','14.59','4.97']});
+  assert.equal(display(499,500).labels[2],'<5.00');
+  assert.equal(display(500,500).labels[2],'5.00');
 });
 
 test('champion ratings pool scored games across roles and preserve medals on stat sorts', () => {

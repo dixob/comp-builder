@@ -52,3 +52,24 @@ test('three distinct roster members on one side qualify that side’s tracked pl
   const both = [...team.slice(0,3),...opponents.slice(0,3)];
   assert.deepEqual(buildLeaderboard([match],both).map(r => r.rid).sort(), both.map(p => p.riotId).sort());
 });
+
+test('both CS counts must be present to grade a participant or use them in the benchmark', () => {
+  const full = buildLeaderboard([match], roster);
+  const owner = roster.find(p => p.riotId === full[0].rid);
+  const participant = match.info.participants.findIndex(p => owner.puuidHistory.includes(p.puuid));
+  const reference = structuredClone(match);
+  reference.info.participants[participant].teamPosition = '';
+  const withoutParticipant = buildLeaderboard([reference], roster);
+  assert.equal(withoutParticipant.length, full.length - 1);
+  for (const field of ['totalMinionsKilled','neutralMinionsKilled']) {
+    for (const value of [null,undefined]) {
+      const replay = structuredClone(match);
+      replay.info.participants[participant][field] = value;
+      assert.deepEqual(buildLeaderboard([replay],roster), withoutParticipant);
+    }
+  }
+  const zero = structuredClone(match);
+  zero.info.participants[participant].totalMinionsKilled = 0;
+  zero.info.participants[participant].neutralMinionsKilled = 0;
+  assert.equal(buildLeaderboard([zero],roster).find(r => r.rid === owner.riotId).cs,0);
+});

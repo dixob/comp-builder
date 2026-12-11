@@ -47,9 +47,9 @@ export function buildLeaderboard(matches, roster) {
     for (const p of parts) {
       const role = p.teamPosition;
       if (!Object.hasOwn(weights, role) || !p.championId || typeof p.win !== 'boolean') continue;
-      const cs = p.totalMinionsKilled + p.neutralMinionsKilled;
       const dmg = p.totalDamageDealtToChampions;
-      if (![p.kills, p.assists, p.deaths, cs, dmg].every(Number.isFinite)) continue;
+      if (![p.kills, p.assists, p.deaths, p.totalMinionsKilled, p.neutralMinionsKilled, dmg].every(Number.isFinite)) continue;
+      const cs = p.totalMinionsKilled + p.neutralMinionsKilled;
       const ka = p.kills + p.assists, teamKills = killsByTeam.get(p.teamId);
       const kp = teamKills > 0 ? ka / teamKills : null;
       const stats = [ka / Math.max(1, p.deaths), cs * 60 / secs, dmg * 60 / secs, kp];

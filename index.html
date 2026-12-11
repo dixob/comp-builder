@@ -4049,18 +4049,13 @@ function leaderboardRating(t, benchmarkGames) {
   const points = [0.60 * result, 0.35 * performance, 5 * (gameCredit / benchmarkCredit)];
   const rating = Number(points.reduce((sum, value) => sum + value, 0).toFixed(1));
 
-  // Distribute display tenths by largest remainder so the breakdown adds to the board total.
-  const tenths = points.map(value => Math.floor(value * 10));
-  const remainder = Math.round(rating * 10) - tenths.reduce((sum, value) => sum + value, 0);
-  const order = [0, 1, 2].sort((a,b) => (points[b]*10-tenths[b]) - (points[a]*10-tenths[a]));
-  for (const i of order.slice(0, remainder)) tenths[i]++;
-  // Reserve a displayed 5.0 for players who actually reached the benchmark.
-  if (tenths[2] === 50 && t.games < benchmarkGames) {
-    const recipient = [0,1].filter(i => tenths[i] < [600,350][i])
-      .sort((a,b) => (points[b]*10-tenths[b]) - (points[a]*10-tenths[a]))[0];
-    if (recipient !== undefined) { tenths[recipient]++; tenths[2]--; }
-  }
-  return { rating, points: tenths.map(value => value / 10), benchmarkGames };
+  return { rating, points, benchmarkGames };
+}
+
+function leaderboardPointText(row, index) {
+  const rounded = row.points[index].toFixed(2);
+  if (index === 2 && row.games < row.benchmarkGames && rounded === "5.00") return "<5.00";
+  return rounded;
 }
 
 function showRatingBreakdown(row, scope, button) {
@@ -4073,9 +4068,10 @@ function showRatingBreakdown(row, scope, button) {
       <form method="dialog"><button type="submit" class="lb-dismiss" autofocus aria-label="Close rating breakdown">×</button></form></div>
     <div class="lb-total"><span>Total rating</span><strong>${row.rating.toFixed(1)} <small>/ 100</small></strong></div>
     <dl>${measures.map(([label,max],i) => `<div class="lb-measure" style="--earned:${100*row.points[i]/max}%"><dt>${label}</dt>
-      <dd>${row.points[i].toFixed(1)} <small>/ ${max}</small></dd></div>`).join("")}</dl>
+      <dd>${esc(leaderboardPointText(row,i))} <small>/ ${max}</small></dd></div>`).join("")}</dl>
     <p class="lb-benchmark">Full experience credit at <strong>${row.benchmarkGames} games</strong> (${row.benchmarkGames === LB_MIN_EXPERIENCE_BENCHMARK ? "minimum benchmark" : "most on this board"}).
-      ${esc(row.player)} has played ${row.games}.</p>`;
+      ${esc(row.player)} has played ${row.games}.</p>
+    <p class="lb-benchmark">The total is rounded once, after adding the full-precision points.</p>`;
   document.body.append(dialog);
   dialog.addEventListener("click", e => {
     if (e.target !== dialog) return;
