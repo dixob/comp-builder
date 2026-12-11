@@ -36,3 +36,13 @@ test('ineligible queues, remakes and incomplete games contribute no ratings', ()
     assert.deepEqual(buildLeaderboard([{...match,info:{...match.info,...patch}}],roster),[]);
   }
 });
+
+test('a partial roster cannot qualify, and only full teams earn standings', () => {
+  const rows = buildLeaderboard([match], roster);
+  assert.equal(rows.length, 5);
+  const four = roster.filter(p => p.riotId !== rows[0].rid);
+  assert.deepEqual(buildLeaderboard([match], four), []);
+  const outsider = match.info.participants.find(p => !roster.some(r => r.puuidHistory.includes(p.puuid)));
+  const opposingRoster = [...roster, {riotId: outsider.riotIdGameName, puuid: outsider.puuid}];
+  assert.deepEqual(buildLeaderboard([match], opposingRoster), rows);
+});

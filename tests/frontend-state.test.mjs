@@ -209,14 +209,19 @@ test('champion ratings pool scored games across roles and preserve medals on sta
   run(ctx, `lbRole="TOP"; lbChampion="${champ}"; renderBoardPane()`);
   assert.ok(elements.get('#ranked').innerHTML.includes(players.champions[champ].name + ' · All roles'));
   const actual = run(ctx, 'leaderboardRows(D.leaderboard, lbRole, lbChampion)');
-  assert.equal(actual.length, new Set(records.map(r => r.rid)).size);
+  const expectedIds = [...new Set(records.map(r => r.rid))].filter(id =>
+    records.filter(r => r.rid === id).reduce((sum,r) => sum + r.games,0) >= 5);
+  assert.deepEqual(Array.from(actual,r => r.rid).sort(), expectedIds.sort());
+  assert.doesNotMatch(elements.get('#ranked').innerHTML, /provisional/i);
   for (const row of actual) {
     const own = records.filter(r => r.rid === row.rid);
     const games = own.reduce((n,r) => n+r.games,0);
-    const expected = (500 + own.reduce((n,r) => n+r.scoreSum,0))/(10+games);
+    const wins = own.reduce((n,r) => n+r.wins,0);
+    const statTotal = own.reduce((n,r) => n+r.scoreSum,0);
+    const expected = (60*(wins+5) + 0.38*(500+statTotal))/(10+games) + 2*games/(games+20);
     assert.equal(row.games,games);
     assert.equal(row.rating,Number(expected.toFixed(1)));
-    assert.equal(row.rank == null,games < 5);
+    assert.ok(row.rank >= 1 && row.games >= 5);
   }
   run(ctx, 'lbSort={key:"wr",dir:-1}; renderBoardPane()');
   const first = actual.find(r => r.rank === 1);

@@ -4010,6 +4010,13 @@ function contestedChampions(records) {
   ).map(([champ]) => champ);
 }
 
+function leaderboardRating(t) {
+  const result = 100 * (t.wins + 5) / (t.games + 10);
+  const performance = (t.scoreSum + 500) / (t.games + 10);
+  const experience = 2 * t.games / (t.games + 20);
+  return Number((0.60 * result + 0.38 * performance + experience).toFixed(1));
+}
+
 function leaderboardRows(records, role, champion) {
   const totals = new Map();
   for (const record of records) {
@@ -4019,14 +4026,14 @@ function leaderboardRows(records, role, champion) {
     const t = totals.get(record.rid);
     for (const key of ["games","wins","scoreSum","ka","deaths","dmg","secs","cs","kpSum","kpGames"]) t[key] += record[key];
   }
-  const rows = [...totals.values()].map(t => ({
+  const rows = [...totals.values()].filter(t => t.games >= LB_MIN_GAMES).map(t => ({
     rid: t.rid, player: t.rid.split("#")[0], games: t.games, wins: t.wins, wr: t.wins / t.games,
-    rating: Number(((t.scoreSum + 500) / (t.games + 10)).toFixed(1)),
+    rating: leaderboardRating(t),
     kda: t.ka / Math.max(1, t.deaths), csm: 60 * t.cs / t.secs, dpm: 60 * t.dmg / t.secs,
     kp: t.kpGames ? t.kpSum / t.kpGames : null, rank: null,
   }));
-  const qualified = rows.filter(r => r.games >= LB_MIN_GAMES).sort((a,b) => b.rating - a.rating);
-  qualified.forEach((r,i) => { r.rank = i && r.rating === qualified[i-1].rating ? qualified[i-1].rank : i+1; });
+  rows.sort((a,b) => b.rating - a.rating);
+  rows.forEach((r,i) => { r.rank = i && r.rating === rows[i-1].rating ? rows[i-1].rank : i+1; });
   return rows;
 }
 
@@ -4045,8 +4052,6 @@ function renderBoardPane(tryFallback = true) {
   const rows = leaderboardRows(records, lbRole, lbChampion);
   const { key, dir } = lbSort;
   rows.sort((a,b) => {
-    // Medals always belong to qualified players and always reflect the rating.
-    if (key === "rating" && (a.rank == null) !== (b.rank == null)) return (a.rank == null) - (b.rank == null);
     if (a[key] == null || b[key] == null) return (a[key] == null) - (b[key] == null);
     const diff = key === "player" ? a.player.localeCompare(b.player) : b[key] - a[key];
     return diff * dir || a.rid.localeCompare(b.rid);
@@ -4062,13 +4067,12 @@ function renderBoardPane(tryFallback = true) {
       <button type="button" class="table-action" data-lbsort-button="${k}" aria-label="Sort by ${label}">${label}${selected ? (asc ? " ▲" : " ▼") : ""}</button></th>`;
   }).join("");
   const body = rows.map(r => `<tr data-lb="${esc(r.rid)}">
-    <td>${r.rank == null ? '<span class="dim">Provisional</span>' : `<span class="lb-rank ${["","g","s","b"][r.rank] || ""}">#${r.rank}</span>`}</td>
+    <td><span class="lb-rank ${["","g","s","b"][r.rank] || ""}">#${r.rank}</span></td>
     <td><button type="button" class="table-action lb-player" aria-label="Open ${esc(r.player)}’s profile">${avatar(r.rid)}${esc(r.player)}</button></td>
     <td><b>${r.rating.toFixed(1)}</b></td><td>${r.games}</td><td>${r.wins}–${r.games - r.wins}</td><td>${pct(r.wr)}</td>
     <td>${r.kda.toFixed(2)}</td><td>${r.csm.toFixed(1)}</td><td>${Math.round(r.dpm)}</td><td>${r.kp == null ? "—" : pct(r.kp)}</td></tr>`).join("");
   const roleChip = (role,label,active) => `<button type="button" class="pf-chip${active ? " active" : ""}"
     aria-pressed="${active}" data-lbrole="${role}">${label}</button>`;
-  const qualified = rows.filter(r => r.rank != null).length;
   const scope = lbChampion ? `${esc(champName(+lbChampion))} · All roles`
     : ROLE_LABEL[lbRole] || "All roles";
   pane.innerHTML = `<div class="lb-controls">
@@ -4077,17 +4081,18 @@ function renderBoardPane(tryFallback = true) {
       ${ROLES.map(r => roleChip(r, ROLE_LABEL[r], !lbChampion && lbRole === r)).join("")}</div>
     <label>Champion (all roles) <select id="lbChampion"${champions.length ? "" : " disabled"} title="Champions with at least two qualified players"><option value="">${champions.length ? "Choose a champion" : "No contested champions"}</option>
       ${champions.map(c => `<option value="${c}"${String(c) === lbChampion ? " selected" : ""}>${esc(champName(c))}</option>`).join("")}</select></label></div>
-    <p class="hint"><strong>${scope}</strong> · Ranked Flex · ${qualified} qualified · ${rows.length - qualified} provisional.
+    <p class="hint"><strong>${scope}</strong> · Ranked Flex five-stacks · Five games required.
       ${!liveRatings ? `Saved standings from ${esc(snapshot.generatedAt.slice(0,10))}.` : ""}
       ${snapshot.history?.complete === false ? "Match history is incomplete." : ""}</p>
-    <details class="lb-method"><summary>How ratings work</summary><p>Each game is compared with other performances on that champion in its played role.
+    <details class="lb-method"><summary>How ratings work</summary><p>Only teams of five roster members earn standings. Each game is compared with other performances on that champion in its played role.
       Rare picks lean more on the role average. Top, mid and bot use 30% KDA, 30% CS/min and 40% DPM.
       Jungle uses 25% KDA, 20% CS/min, 20% DPM and 35% kill participation. Support uses 35% KDA, 15% DPM and 50% kill participation.
       Games with zero team kills share the KP weight across the other stats.</p>
-      <p>Ratings start with ten games at 50 points. Five scored games qualify for a rank, and equal displayed ratings share a rank.
+      <p>Win rate determines 60% of the rating and role-adjusted stats determine 38%. Both start with ten average games.
+      Experience adds up to two points, reaching one point at 20 games in this selection. Five scored games qualify for a rank, and equal displayed ratings share a rank.
       Win rate and W–L cover the same scored games. Games under five minutes or without a known role and full core stats are excluded.</p></details>
     ${rows.length ? `<div class="pf-sec lb-table"><table><thead><tr><th>Rank</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`
-      : '<div class="empty">No scored Flex games for this selection.</div>'}`;
+      : '<div class="empty">No players have five scored five-stack games for this selection.</div>'}`;
   document.querySelectorAll("[data-lbsort-button]").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.lbsortButton;
     lbSort = { key: k, dir: lbSort.key === k ? -lbSort.dir : 1 };
