@@ -1026,6 +1026,7 @@
   .lb-total { margin: 18px 0; padding: 12px; background: var(--accent-dim); border-radius: 8px; font-weight: 600; }
   .lb-total strong { color: var(--accent); font-size: 22px; }
   .lb-breakdown small { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+  .lb-benchmark { margin: 10px 0 0; font-size: 13px; color: var(--text-secondary); }
   .lb-breakdown dl, .lb-breakdown dd { margin: 0; }
   .lb-measure { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px 12px; font-size: 14px; }
   .lb-measure + .lb-measure { margin-top: 16px; }
@@ -4027,6 +4028,7 @@ function loadLeaderboardFallback() {
 }
 
 const LB_MIN_GAMES = 5;
+const LB_MIN_EXPERIENCE_BENCHMARK = 50;
 function contestedChampions(records) {
   const byChampion = new Map();
   for (const { champ, rid, games } of records) {
@@ -4039,10 +4041,12 @@ function contestedChampions(records) {
   ).map(([champ]) => champ);
 }
 
-function leaderboardRating(t) {
+function leaderboardRating(t, benchmarkGames) {
   const result = 100 * (t.wins + 5) / (t.games + 10);
   const performance = (t.scoreSum + 500) / (t.games + 10);
-  const points = [0.60 * result, 0.35 * performance, 5 * t.games / (t.games + 20)];
+  const gameCredit = t.games / (t.games + 20);
+  const benchmarkCredit = benchmarkGames / (benchmarkGames + 20);
+  const points = [0.60 * result, 0.35 * performance, 5 * (gameCredit / benchmarkCredit)];
   const rating = Number(points.reduce((sum, value) => sum + value, 0).toFixed(1));
 
   // Distribute display tenths by largest remainder so the breakdown adds to the board total.
@@ -4050,7 +4054,13 @@ function leaderboardRating(t) {
   const remainder = Math.round(rating * 10) - tenths.reduce((sum, value) => sum + value, 0);
   const order = [0, 1, 2].sort((a,b) => (points[b]*10-tenths[b]) - (points[a]*10-tenths[a]));
   for (const i of order.slice(0, remainder)) tenths[i]++;
-  return { rating, points: tenths.map(value => value / 10) };
+  // Reserve a displayed 5.0 for players who actually reached the benchmark.
+  if (tenths[2] === 50 && t.games < benchmarkGames) {
+    const recipient = [0,1].filter(i => tenths[i] < [600,350][i])
+      .sort((a,b) => (points[b]*10-tenths[b]) - (points[a]*10-tenths[a]))[0];
+    if (recipient !== undefined) { tenths[recipient]++; tenths[2]--; }
+  }
+  return { rating, points: tenths.map(value => value / 10), benchmarkGames };
 }
 
 function showRatingBreakdown(row, scope, button) {
@@ -4063,7 +4073,9 @@ function showRatingBreakdown(row, scope, button) {
       <form method="dialog"><button type="submit" class="lb-dismiss" autofocus aria-label="Close rating breakdown">×</button></form></div>
     <div class="lb-total"><span>Total rating</span><strong>${row.rating.toFixed(1)} <small>/ 100</small></strong></div>
     <dl>${measures.map(([label,max],i) => `<div class="lb-measure" style="--earned:${100*row.points[i]/max}%"><dt>${label}</dt>
-      <dd>${row.points[i].toFixed(1)} <small>/ ${max}</small></dd></div>`).join("")}</dl>`;
+      <dd>${row.points[i].toFixed(1)} <small>/ ${max}</small></dd></div>`).join("")}</dl>
+    <p class="lb-benchmark">Full experience credit at <strong>${row.benchmarkGames} games</strong> (${row.benchmarkGames === LB_MIN_EXPERIENCE_BENCHMARK ? "minimum benchmark" : "most on this board"}).
+      ${esc(row.player)} has played ${row.games}.</p>`;
   document.body.append(dialog);
   dialog.addEventListener("click", e => {
     if (e.target !== dialog) return;
@@ -4087,9 +4099,11 @@ function leaderboardRows(records, role, champion) {
     const t = totals.get(record.rid);
     for (const key of ["games","wins","scoreSum","ka","deaths","dmg","secs","cs","kpSum","kpGames"]) t[key] += record[key];
   }
-  const rows = [...totals.values()].filter(t => t.games >= LB_MIN_GAMES).map(t => ({
+  const qualified = [...totals.values()].filter(t => t.games >= LB_MIN_GAMES);
+  const benchmarkGames = Math.max(LB_MIN_EXPERIENCE_BENCHMARK, ...qualified.map(t => t.games));
+  const rows = qualified.map(t => ({
     rid: t.rid, player: t.rid.split("#")[0], games: t.games, wins: t.wins, wr: t.wins / t.games,
-    ...leaderboardRating(t),
+    ...leaderboardRating(t, benchmarkGames),
     kda: t.ka / Math.max(1, t.deaths), csm: 60 * t.cs / t.secs, dpm: 60 * t.dmg / t.secs,
     kp: t.kpGames ? t.kpSum / t.kpGames : null, rank: null,
   }));
@@ -4151,7 +4165,7 @@ function renderBoardPane(tryFallback = true) {
       Jungle uses 25% KDA, 20% CS/min, 20% DPM and 35% kill participation. Support uses 35% KDA, 15% DPM and 50% kill participation.
       Games with zero team kills share the KP weight across the other stats.</p>
       <p>Win rate determines 60% of the rating and role-adjusted stats determine 35%. Both start with ten average games.
-      Experience adds up to five points, reaching 2.5 points at 20 games in this selection. Five scored games qualify for a rank, and equal displayed ratings share a rank.
+      Experience grows with diminishing returns. Full credit is five points at the higher of ${LB_MIN_EXPERIENCE_BENCHMARK} games or the most games played by one player in this selection. Five scored games qualify for a rank, and equal displayed ratings share a rank.
       Win rate and W–L cover the same scored games. Games under five minutes or without a known role and full core stats are excluded.</p></details>
     ${rows.length ? `<div class="pf-sec lb-table"><table><thead><tr><th>Rank</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`
       : '<div class="empty">No players have five scored five-stack games for this selection.</div>'}`;

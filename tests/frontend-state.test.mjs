@@ -195,11 +195,19 @@ test('every qualified rating breaks down into three earned point amounts that su
   const scopes = new Set(players.leaderboard.map(r => r.role));
   const champs = new Set(players.leaderboard.map(r => String(r.champ)));
   for (const [role,champ] of [...[...scopes,''].map(r => [r,'']), ...[...champs].map(c => ['',c])]) {
+    const gamesByPlayer = new Map();
+    for (const r of players.leaderboard) {
+      if (role && r.role !== role || champ && String(r.champ) !== champ) continue;
+      gamesByPlayer.set(r.rid, (gamesByPlayer.get(r.rid) || 0) + r.games);
+    }
+    const benchmark = Math.max(50,...gamesByPlayer.values());
     for (const row of run(ctx, `leaderboardRows(D.leaderboard,${JSON.stringify(role)},${JSON.stringify(champ)})`)) {
       const source = players.leaderboard.filter(r => r.rid === row.rid
         && (!role || r.role === role) && (!champ || String(r.champ) === champ));
       const scores = source.reduce((sum,r) => sum + r.scoreSum,0);
-      const raw = [60*(row.wins+5)/(row.games+10), 0.35*(scores+500)/(row.games+10), 5*row.games/(row.games+20)];
+      const raw = [60*(row.wins+5)/(row.games+10), 0.35*(scores+500)/(row.games+10), 5*(row.games/(row.games+20))/(benchmark/(benchmark+20))];
+      assert.equal(row.benchmarkGames, benchmark);
+      assert.equal(row.points[2] === 5, row.games === benchmark);
       assert.equal(row.rating,Number(raw.reduce((a,b) => a+b,0).toFixed(1)));
       assert.equal(row.points.reduce((sum,x) => sum+Math.round(x*10),0),Math.round(row.rating*10));
       row.points.forEach((x,i) => assert.ok(Math.abs(x-raw[i]) < 0.1 && x >= 0 && x <= [60,35,5][i]));
@@ -235,7 +243,7 @@ test('champion ratings pool scored games across roles and preserve medals on sta
     const games = own.reduce((n,r) => n+r.games,0);
     const wins = own.reduce((n,r) => n+r.wins,0);
     const statTotal = own.reduce((n,r) => n+r.scoreSum,0);
-    const expected = (60*(wins+5) + 0.35*(500+statTotal))/(10+games) + 5*games/(games+20);
+    const expected = (60*(wins+5) + 0.35*(500+statTotal))/(10+games) + 5*(games/(games+20))/(row.benchmarkGames/(row.benchmarkGames+20));
     assert.equal(row.games,games);
     assert.equal(row.rating,Number(expected.toFixed(1)));
     assert.ok(row.rank >= 1 && row.games >= 5);
