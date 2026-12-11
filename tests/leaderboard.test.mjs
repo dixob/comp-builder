@@ -37,12 +37,18 @@ test('ineligible queues, remakes and incomplete games contribute no ratings', ()
   }
 });
 
-test('a partial roster cannot qualify, and only full teams earn standings', () => {
-  const rows = buildLeaderboard([match], roster);
-  assert.equal(rows.length, 5);
-  const four = roster.filter(p => p.riotId !== rows[0].rid);
-  assert.deepEqual(buildLeaderboard([match], four), []);
-  const outsider = match.info.participants.find(p => !roster.some(r => r.puuidHistory.includes(p.puuid)));
-  const opposingRoster = [...roster, {riotId: outsider.riotIdGameName, puuid: outsider.puuid}];
-  assert.deepEqual(buildLeaderboard([match], opposingRoster), rows);
+test('three distinct roster members on one side qualify that side’s tracked players', () => {
+  const full = buildLeaderboard([match], roster);
+  assert.equal(full.length, 5);
+  const team = full.map(row => roster.find(p => p.riotId === row.rid));
+  const opponents = match.info.participants.filter(p => !team.some(r => r.puuidHistory.includes(p.puuid)))
+    .map(p => ({riotId: p.riotIdGameName, puuid: p.puuid}));
+  for (const n of [2,3,4,5]) {
+    const side = team.slice(0,n);
+    const selected = [...side,...opponents.slice(0,2)];
+    const expected = n < 3 ? [] : full.filter(row => side.some(p => p.riotId === row.rid));
+    assert.deepEqual(buildLeaderboard([match], selected), expected);
+  }
+  const both = [...team.slice(0,3),...opponents.slice(0,3)];
+  assert.deepEqual(buildLeaderboard([match],both).map(r => r.rid).sort(), both.map(p => p.riotId).sort());
 });

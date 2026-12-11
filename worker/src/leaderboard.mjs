@@ -31,13 +31,14 @@ export function buildLeaderboard(matches, roster) {
     if (secs > 20000) secs = Math.floor(secs / 1000);
     const parts = info.participants;
     if (info.queueId !== 440 || !Number.isFinite(secs) || secs < 300 || parts?.length !== 10) continue;
-    const fullTeams = new Set();
+    const eligibleTeams = new Set();
     for (const teamId of new Set(parts.map(p => p.teamId))) {
       const team = parts.filter(p => p.teamId === teamId);
       const members = new Set(team.map(p => owners.get(p.puuid)));
-      if (team.length === 5 && members.size === 5 && !members.has(undefined)) fullTeams.add(teamId);
+      members.delete(undefined);
+      if (team.length === 5 && members.size >= 3) eligibleTeams.add(teamId);
     }
-    if (!fullTeams.size) continue;
+    if (!eligibleTeams.size) continue;
     const killsByTeam = new Map();
     for (const p of parts) {
       const kills = Number.isFinite(p.kills) ? p.kills : NaN;
@@ -53,7 +54,7 @@ export function buildLeaderboard(matches, roster) {
       const kp = teamKills > 0 ? ka / teamKills : null;
       const stats = [ka / Math.max(1, p.deaths), cs * 60 / secs, dmg * 60 / secs, kp];
       if (!byRole.has(role)) byRole.set(role, []);
-      byRole.get(role).push({ rid: fullTeams.has(p.teamId) ? owners.get(p.puuid) : undefined, champ: p.championId, stats, percentiles: [],
+      byRole.get(role).push({ rid: eligibleTeams.has(p.teamId) ? owners.get(p.puuid) : undefined, champ: p.championId, stats, percentiles: [],
         win: Number(p.win), ka, deaths: p.deaths, cs, dmg, secs, kp });
     }
   }

@@ -4157,10 +4157,10 @@ function renderBoardPane(tryFallback = true) {
       ${ROLES.map(r => roleChip(r, ROLE_LABEL[r], !lbChampion && lbRole === r)).join("")}</div>
     <label>Champion (all roles) <select id="lbChampion"${champions.length ? "" : " disabled"} title="Champions with at least two qualified players"><option value="">${champions.length ? "Choose a champion" : "No contested champions"}</option>
       ${champions.map(c => `<option value="${c}"${String(c) === lbChampion ? " selected" : ""}>${esc(champName(c))}</option>`).join("")}</select></label></div>
-    <p class="hint"><strong>${scope}</strong> · Ranked Flex five-stacks · Five games required.
-      ${!liveRatings ? `Saved standings from ${esc(snapshot.generatedAt.slice(0,10))}.` : ""}
-      ${snapshot.history?.complete === false ? "Match history is incomplete." : ""}</p>
-    <details class="lb-method"><summary>How ratings work</summary><p>Only teams of five roster members earn standings. Each game is compared with other performances on that champion in its played role.
+    <p class="hint"><strong>${scope}</strong> · Ranked Flex · 3+ roster members on the same team · Five games required.
+      ${snapshot.leaderboardAsOf || !liveRatings ? `Saved standings from ${esc((snapshot.leaderboardAsOf || snapshot.generatedAt).slice(0,10))}.` : ""}
+      ${!snapshot.leaderboardAsOf && snapshot.history?.complete === false ? "Match history is incomplete." : ""}</p>
+    <details class="lb-method"><summary>How ratings work</summary><p>A game counts for a roster member who played with at least two other roster members on their team. Each game is compared with other performances on that champion in its played role.
       Rare picks lean more on the role average. Top, mid and bot use 30% KDA, 30% CS/min and 40% DPM.
       Jungle uses 25% KDA, 20% CS/min, 20% DPM and 35% kill participation. Support uses 35% KDA, 15% DPM and 50% kill participation.
       Games with zero team kills share the KP weight across the other stats.</p>
@@ -4168,7 +4168,7 @@ function renderBoardPane(tryFallback = true) {
       Experience grows with diminishing returns. Full credit is five points at the higher of ${LB_MIN_EXPERIENCE_BENCHMARK} games or the most games played by one player in this selection. Five scored games qualify for a rank, and equal displayed ratings share a rank.
       Win rate and W–L cover the same scored games. Games under five minutes or without a known role and full core stats are excluded.</p></details>
     ${rows.length ? `<div class="pf-sec lb-table"><table><thead><tr><th>Rank</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`
-      : '<div class="empty">No players have five scored five-stack games for this selection.</div>'}`;
+      : '<div class="empty">No players have five qualifying games for this selection.</div>'}`;
   document.querySelectorAll(".lb-player img").forEach(img => {
     img.addEventListener("error", () => { img.hidden = true; }, {once:true});
     if (img.complete && !img.naturalWidth) img.hidden = true;

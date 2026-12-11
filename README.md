@@ -170,7 +170,7 @@ five minutes are excluded. The Worker
 recounts stored events on migration. Update the season cutoff and policy ID in
 the Worker, Python history policy and frontend when Riot opens the next ranked year.
 The checked-in fallback contains 375 qualifying five-stack scoreboards. Its
-coverage is labeled incomplete. A normal local fetch regenerates the fallback
+coverage is labeled incomplete. The leaderboard has a separately dated snapshot of Ranked Flex games where the player and at least two other roster members were on the same team. A normal local fetch regenerates the fallback
 from eligible matches across all party sizes.
 Rebuild seeds with `python3 build_seed.py`; the large
 `worker/seed_state.json` artifact is gitignored.
