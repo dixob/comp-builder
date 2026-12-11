@@ -4013,8 +4013,8 @@ function contestedChampions(records) {
 function leaderboardRating(t) {
   const result = 100 * (t.wins + 5) / (t.games + 10);
   const performance = (t.scoreSum + 500) / (t.games + 10);
-  const experience = 2 * t.games / (t.games + 20);
-  return Number((0.60 * result + 0.38 * performance + experience).toFixed(1));
+  const experience = 5 * t.games / (t.games + 20);
+  return Number((0.60 * result + 0.35 * performance + experience).toFixed(1));
 }
 
 function leaderboardRows(records, role, champion) {
@@ -4088,8 +4088,8 @@ function renderBoardPane(tryFallback = true) {
       Rare picks lean more on the role average. Top, mid and bot use 30% KDA, 30% CS/min and 40% DPM.
       Jungle uses 25% KDA, 20% CS/min, 20% DPM and 35% kill participation. Support uses 35% KDA, 15% DPM and 50% kill participation.
       Games with zero team kills share the KP weight across the other stats.</p>
-      <p>Win rate determines 60% of the rating and role-adjusted stats determine 38%. Both start with ten average games.
-      Experience adds up to two points, reaching one point at 20 games in this selection. Five scored games qualify for a rank, and equal displayed ratings share a rank.
+      <p>Win rate determines 60% of the rating and role-adjusted stats determine 35%. Both start with ten average games.
+      Experience adds up to five points, reaching 2.5 points at 20 games in this selection. Five scored games qualify for a rank, and equal displayed ratings share a rank.
       Win rate and W–L cover the same scored games. Games under five minutes or without a known role and full core stats are excluded.</p></details>
     ${rows.length ? `<div class="pf-sec lb-table"><table><thead><tr><th>Rank</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`
       : '<div class="empty">No players have five scored five-stack games for this selection.</div>'}`;

@@ -218,7 +218,7 @@ test('champion ratings pool scored games across roles and preserve medals on sta
     const games = own.reduce((n,r) => n+r.games,0);
     const wins = own.reduce((n,r) => n+r.wins,0);
     const statTotal = own.reduce((n,r) => n+r.scoreSum,0);
-    const expected = (60*(wins+5) + 0.38*(500+statTotal))/(10+games) + 2*games/(games+20);
+    const expected = (60*(wins+5) + 0.35*(500+statTotal))/(10+games) + 5*games/(games+20);
     assert.equal(row.games,games);
     assert.equal(row.rating,Number(expected.toFixed(1)));
     assert.ok(row.rank >= 1 && row.games >= 5);
