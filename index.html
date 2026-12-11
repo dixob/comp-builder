@@ -994,7 +994,11 @@
   code { background: var(--layer-2); padding: 2px 7px; border-radius: 6px; font-size: 12px; color: var(--accent); }
   /* ---- leaderboard ---- */
   .lb-controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
-  .lb-controls label { display: flex; align-items: center; gap: 8px; }
+  .lb-controls label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .lb-controls select { width: auto; max-width: 100%; }
+  @media (max-width: 480px) {
+    .lb-controls label { width: 100%; flex-direction: column; align-items: stretch; gap: 4px; }
+  }
   .lb-method { margin: 8px 0 14px; color: var(--text-muted); font-size: 13px; }
   .lb-method summary { cursor: pointer; }
   .lb-controls .pf-switch { margin: 0; }
@@ -1006,6 +1010,31 @@
   .lb-player { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text-primary); }
   .lb-player img { width: 24px; height: 24px; border-radius: 50%; }
   #ranked tr[data-lb] { cursor: pointer; }
+  .lb-rating { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 8px;
+    border-radius: 6px; background: var(--accent-dim); color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lb-rating:hover { box-shadow: inset 0 0 0 1px currentColor; }
+  .lb-rating span { font-size: 16px; line-height: 1; }
+  .lb-breakdown { box-sizing: border-box; width: min(360px, calc(100% - 32px)); max-height: calc(100dvh - 32px);
+    margin: auto; padding: 20px; border: 1px solid var(--outline-variant); border-radius: var(--radius);
+    background: var(--layer-1); color: var(--text-primary); box-shadow: var(--elev-lg); }
+  .lb-breakdown::backdrop { background: rgb(0 0 0 / 55%); }
+  .lb-detail-head, .lb-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .lb-breakdown h2 { margin: 0; font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
+  .lb-breakdown .lb-context { margin: 4px 0 0; color: var(--text-secondary); font-size: 13px; }
+  .lb-dismiss { width: 40px; height: 40px; padding: 0; border: 1px solid var(--outline-variant); border-radius: 8px;
+    background: var(--layer-2); color: var(--text-primary); font-size: 22px; cursor: pointer; }
+  .lb-total { margin: 18px 0; padding: 12px; background: var(--accent-dim); border-radius: 8px; font-weight: 600; }
+  .lb-total strong { color: var(--accent); font-size: 22px; }
+  .lb-breakdown small { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+  .lb-breakdown dl, .lb-breakdown dd { margin: 0; }
+  .lb-measure { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px 12px; font-size: 14px; }
+  .lb-measure + .lb-measure { margin-top: 16px; }
+  .lb-measure dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .lb-measure::after { content: ""; grid-column: 1/-1; height: 4px; border-radius: 9px;
+    background: linear-gradient(to right, var(--accent) var(--earned), var(--outline-variant) var(--earned)); }
+  @media (pointer: coarse) {
+    .lb-rating, .lb-dismiss, .lb-controls .pf-chip { min-height: 44px; min-width: 44px; }
+  }
   /* ---- touch (iPad/phone, any orientation) ---- */
   @media (pointer: coarse) {
     /* <16px text inputs trigger iPadOS/iOS Safari's zoom-on-focus */
@@ -4013,8 +4042,40 @@ function contestedChampions(records) {
 function leaderboardRating(t) {
   const result = 100 * (t.wins + 5) / (t.games + 10);
   const performance = (t.scoreSum + 500) / (t.games + 10);
-  const experience = 5 * t.games / (t.games + 20);
-  return Number((0.60 * result + 0.35 * performance + experience).toFixed(1));
+  const points = [0.60 * result, 0.35 * performance, 5 * t.games / (t.games + 20)];
+  const rating = Number(points.reduce((sum, value) => sum + value, 0).toFixed(1));
+
+  // Distribute display tenths by largest remainder so the breakdown adds to the board total.
+  const tenths = points.map(value => Math.floor(value * 10));
+  const remainder = Math.round(rating * 10) - tenths.reduce((sum, value) => sum + value, 0);
+  const order = [0, 1, 2].sort((a,b) => (points[b]*10-tenths[b]) - (points[a]*10-tenths[a]));
+  for (const i of order.slice(0, remainder)) tenths[i]++;
+  return { rating, points: tenths.map(value => value / 10) };
+}
+
+function showRatingBreakdown(row, scope, button) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "lb-breakdown";
+  dialog.setAttribute("aria-labelledby", "lb-detail-title");
+  const measures = [["Win rate", 60], ["Role-adjusted stats", 35], ["Experience", 5]];
+  dialog.innerHTML = `<div class="lb-detail-head"><div><h2 id="lb-detail-title">${esc(row.player)}’s rating</h2>
+      <p class="lb-context">${scope} · ${row.games} games · ${row.wins}W–${row.games - row.wins}L</p></div>
+      <form method="dialog"><button type="submit" class="lb-dismiss" autofocus aria-label="Close rating breakdown">×</button></form></div>
+    <div class="lb-total"><span>Total rating</span><strong>${row.rating.toFixed(1)} <small>/ 100</small></strong></div>
+    <dl>${measures.map(([label,max],i) => `<div class="lb-measure" style="--earned:${100*row.points[i]/max}%"><dt>${label}</dt>
+      <dd>${row.points[i].toFixed(1)} <small>/ ${max}</small></dd></div>`).join("")}</dl>`;
+  document.body.append(dialog);
+  dialog.addEventListener("click", e => {
+    if (e.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) dialog.close();
+  });
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    const trigger = button.isConnected ? button : document.querySelector(`[data-lb="${CSS.escape(row.rid)}"] .lb-rating`);
+    trigger?.focus({preventScroll:true});
+  }, {once:true});
+  dialog.showModal();
 }
 
 function leaderboardRows(records, role, champion) {
@@ -4028,7 +4089,7 @@ function leaderboardRows(records, role, champion) {
   }
   const rows = [...totals.values()].filter(t => t.games >= LB_MIN_GAMES).map(t => ({
     rid: t.rid, player: t.rid.split("#")[0], games: t.games, wins: t.wins, wr: t.wins / t.games,
-    rating: leaderboardRating(t),
+    ...leaderboardRating(t),
     kda: t.ka / Math.max(1, t.deaths), csm: 60 * t.cs / t.secs, dpm: 60 * t.dmg / t.secs,
     kp: t.kpGames ? t.kpSum / t.kpGames : null, rank: null,
   }));
@@ -4069,7 +4130,8 @@ function renderBoardPane(tryFallback = true) {
   const body = rows.map(r => `<tr data-lb="${esc(r.rid)}">
     <td><span class="lb-rank ${["","g","s","b"][r.rank] || ""}">#${r.rank}</span></td>
     <td><button type="button" class="table-action lb-player" aria-label="Open ${esc(r.player)}’s profile">${avatar(r.rid)}${esc(r.player)}</button></td>
-    <td><b>${r.rating.toFixed(1)}</b></td><td>${r.games}</td><td>${r.wins}–${r.games - r.wins}</td><td>${pct(r.wr)}</td>
+    <td><button type="button" class="table-action lb-rating" aria-haspopup="dialog"
+      aria-label="Show ${esc(r.player)}’s rating breakdown, ${r.rating.toFixed(1)}">${r.rating.toFixed(1)}<span aria-hidden="true">›</span></button></td><td>${r.games}</td><td>${r.wins}–${r.games - r.wins}</td><td>${pct(r.wr)}</td>
     <td>${r.kda.toFixed(2)}</td><td>${r.csm.toFixed(1)}</td><td>${Math.round(r.dpm)}</td><td>${r.kp == null ? "—" : pct(r.kp)}</td></tr>`).join("");
   const roleChip = (role,label,active) => `<button type="button" class="pf-chip${active ? " active" : ""}"
     aria-pressed="${active}" data-lbrole="${role}">${label}</button>`;
@@ -4093,6 +4155,10 @@ function renderBoardPane(tryFallback = true) {
       Win rate and W–L cover the same scored games. Games under five minutes or without a known role and full core stats are excluded.</p></details>
     ${rows.length ? `<div class="pf-sec lb-table"><table><thead><tr><th>Rank</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`
       : '<div class="empty">No players have five scored five-stack games for this selection.</div>'}`;
+  document.querySelectorAll(".lb-player img").forEach(img => {
+    img.addEventListener("error", () => { img.hidden = true; }, {once:true});
+    if (img.complete && !img.naturalWidth) img.hidden = true;
+  });
   document.querySelectorAll("[data-lbsort-button]").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.lbsortButton;
     lbSort = { key: k, dir: lbSort.key === k ? -lbSort.dir : 1 };
@@ -4111,7 +4177,12 @@ function renderBoardPane(tryFallback = true) {
     renderBoardPane();
     document.querySelector("#lbChampion").focus();
   });
-  document.querySelectorAll("[data-lb]").forEach(tr => tr.addEventListener("click", () => {
+  document.querySelectorAll("[data-lb]").forEach(tr => tr.addEventListener("click", e => {
+    const button = e.target.closest(".lb-rating");
+    if (button) {
+      showRatingBreakdown(rows.find(r => r.rid === tr.dataset.lb), scope, button);
+      return;
+    }
     profilePlayer = tr.dataset.lb;
     setPage("profiles");
   }));

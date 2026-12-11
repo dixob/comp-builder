@@ -190,6 +190,23 @@ test('history scoreboards expand and collapse with Enter and Space', () => {
   assert.equal(focuses, 2);
 });
 
+test('every qualified rating breaks down into three earned point amounts that sum to the published score', () => {
+  const {ctx} = context();
+  const scopes = new Set(players.leaderboard.map(r => r.role));
+  const champs = new Set(players.leaderboard.map(r => String(r.champ)));
+  for (const [role,champ] of [...[...scopes,''].map(r => [r,'']), ...[...champs].map(c => ['',c])]) {
+    for (const row of run(ctx, `leaderboardRows(D.leaderboard,${JSON.stringify(role)},${JSON.stringify(champ)})`)) {
+      const source = players.leaderboard.filter(r => r.rid === row.rid
+        && (!role || r.role === role) && (!champ || String(r.champ) === champ));
+      const scores = source.reduce((sum,r) => sum + r.scoreSum,0);
+      const raw = [60*(row.wins+5)/(row.games+10), 0.35*(scores+500)/(row.games+10), 5*row.games/(row.games+20)];
+      assert.equal(row.rating,Number(raw.reduce((a,b) => a+b,0).toFixed(1)));
+      assert.equal(row.points.reduce((sum,x) => sum+Math.round(x*10),0),Math.round(row.rating*10));
+      row.points.forEach((x,i) => assert.ok(Math.abs(x-raw[i]) < 0.1 && x >= 0 && x <= [60,35,5][i]));
+    }
+  }
+});
+
 test('champion ratings pool scored games across roles and preserve medals on stat sorts', () => {
   const {ctx, elements} = context();
   const groups = new Map();
