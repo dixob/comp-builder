@@ -21,7 +21,7 @@ function context(storage = {}) {
     document: {
       addEventListener() {}, body: { classList },
       querySelector(selector) {
-        if (!elements.has(selector)) elements.set(selector, { classList, innerHTML: '', addEventListener() {}, focus() {} });
+        if (!elements.has(selector)) elements.set(selector, { classList, innerHTML: '', addEventListener() {}, focus() {}, closest() { return null; } });
         return elements.get(selector);
       },
       querySelectorAll() { return []; },
@@ -270,4 +270,17 @@ test('champion ratings pool scored games across roles and preserve medals on sta
       .reduce((n,r) => n + r.games,0);
     assert.equal(row.games, games);
   }
+});
+
+test('Org Chart shows the seven-person team independently of squad selection', () => {
+  const { ctx, elements } = context();
+  run(ctx, 'for (const id in included) included[id] = false; setPage("org")');
+  assert.match(elements.get('#app').innerHTML, /data-page="org" class="active"/);
+  const chart = elements.get('#ranked').innerHTML;
+  assert.match(chart, /Robert<\/strong>Head of Engineering/);
+  assert.equal(chart.match(/<li class="org-person">/g).length, 6);
+  for (const name of ['Griffin', 'Brendan', 'David', 'Malik', 'Sam', 'Mico']) {
+    assert.ok(chart.includes(`<strong>${name}</strong>`));
+  }
+  assert.equal(run(ctx, 'Object.values(included).some(Boolean)'), false);
 });
