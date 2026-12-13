@@ -32,10 +32,10 @@ function context(storage = {}) {
       setItem: (key, value) => values.set(key, String(value)),
       removeItem: key => values.delete(key),
     },
-    duoPerformance, players: structuredClone(players), meta: structuredClone(meta),
+    players: structuredClone(players), meta: structuredClone(meta),
   });
   run(ctx, source);
-  run(ctx, `D=players; META=meta; setHaunt=()=>{}; scoreDuos=duoPerformance;
+  run(ctx, `D=players; META=meta; setHaunt=()=>{};
     masteryIdx=Object.fromEntries(D.players.map(p=>[p.riotId,
       Object.fromEntries(p.mastery.map(m=>[m.championId,m.points]))]));
     for(const p of D.players) included[p.riotId]=true;`);
@@ -395,4 +395,54 @@ test('duo tiebreaker uses the displayed rating and never outranks a higher score
   ]);
   const rows=run(ctx,'duoRows(pairs,"BOTTOM","UTILITY",5,stats)');
   assert.deepEqual(Array.from(rows,r=>[r.left,r.rank,r.rating]),[['C',1,56.5],['B',2,56.3],['A',3,56.3]]);
+});
+
+test('the bundled scorer matches the source modules on every saved scoreboard', () => {
+  const {ctx} = context();
+  ctx.stacks = JSON.parse(fs.readFileSync(new URL('data/players.json', root), 'utf8')).stacks;
+  const scores = run(ctx, 'scoreDuos(stacks)');
+  assert.deepEqual(JSON.parse(JSON.stringify([...scores])), [...duoPerformance(ctx.stacks)]);
+  assert.doesNotMatch(source, /import\(["']\.\/static\/(duo|role)-performance/);
+});
+
+test('background Duos work survives unchanged refreshes and ignores superseded scores', () => {
+  const {ctx, elements} = context();
+  const workers = [], revoked = [];
+  ctx.Worker = class {
+    constructor() { workers.push(this); }
+    postMessage(input) { this.input = input; }
+    terminate() { this.stopped = true; }
+  };
+  ctx.Blob = Blob;
+  ctx.URL = {createObjectURL:()=>String(workers.length), revokeObjectURL:url=>revoked.push(url)};
+  ctx.stacks = JSON.parse(fs.readFileSync(new URL('data/players.json', root), 'utf8')).stacks.slice(0,2);
+  run(ctx, 'D.stacks=stacks; prepareDuos(D.stacks); setPage("duos")');
+  assert.match(elements.get('#ranked').innerHTML, /Calculating/);
+  run(ctx, 'prepareDuos(JSON.parse(JSON.stringify(stacks)))');
+  assert.equal(workers.length,1);
+  run(ctx, 'D.stacks=stacks.slice(1); prepareDuos(D.stacks)');
+  assert.equal(workers[0].stopped,true);
+  workers[0].onmessage({data:new Map()});
+  assert.equal(run(ctx, 'duoJob.result'),undefined);
+  workers[1].onmessage({data:duoPerformance(JSON.parse(workers[1].input))});
+  assert.match(elements.get('#ranked').innerHTML, /duo-boards/);
+  run(ctx, 'prepareDuos(JSON.parse(JSON.stringify(D.stacks)))');
+  assert.equal(workers.length,2);
+  assert.deepEqual(revoked,['0','1']);
+});
+
+test('a stalled background worker falls back to the same scorer without leaving Builder', () => {
+  const {ctx,elements} = context();
+  let expire;
+  ctx.setTimeout = fn => {expire=fn;};
+  ctx.Blob = Blob;
+  ctx.URL = URL;
+  ctx.Worker = class { postMessage() {} terminate() {} };
+  ctx.stacks = JSON.parse(fs.readFileSync(new URL('data/players.json', root), 'utf8')).stacks.slice(0,1);
+  run(ctx,'D.stacks=stacks; prepareDuos(stacks)');
+  expire();
+  assert.equal(elements.has('#ranked'),false);
+  assert.deepEqual(JSON.parse(run(ctx,'JSON.stringify([...duoJob.result])')), [...duoPerformance(ctx.stacks)]);
+  run(ctx,'setPage("duos")');
+  assert.match(elements.get('#ranked').innerHTML,/duo-boards/);
 });

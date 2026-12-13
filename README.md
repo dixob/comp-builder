@@ -231,3 +231,12 @@ The internal scheduled job requests at most four retained five-stack timelines
 at minutes 7, 22, 37 and 52 each hour. Only compact pair summaries are saved.
 The published `/data` response includes them in `players.stacks[].timeline`.
 Unavailable games are retried later. Historical timelines may be unavailable.
+
+### Updating the browser scorer
+
+After editing `static/role-performance.mjs` or `static/duo-performance.mjs`,
+run `node scripts/build_duo_bundle.mjs` and commit the updated `index.html`.
+The test suite checks that the bundle matches both modules. The browser
+scores each new set of match scoreboards in a local background worker.
+It reuses the result across tabs and unchanged data refreshes. If the worker
+cannot start or stalls, the same inline scorer runs on the main thread.
