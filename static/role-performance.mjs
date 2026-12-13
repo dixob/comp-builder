@@ -18,7 +18,7 @@ function percentileRanks(rows) {
 
 // Rank all participants against the same role and champion distributions.
 // Only tracked players have a rid. Preserve champion grouping and iteration order.
-export function* scoreRoleGames(byRole) {
+export function* scoreRoleGames(byRole, roleWeights = weights) {
   for (const [role, rows] of byRole) {
     percentileRanks(rows);
     const byChampion = new Map();
@@ -30,11 +30,11 @@ export function* scoreRoleGames(byRole) {
     }
     for (const [champ, group] of byChampion) {
       percentileRanks(group);
-      const counts = weights[role].map((_, i) => group.reduce((n, row) => n + (row.stats[i] != null), 0));
+      const counts = roleWeights[role].map((_, i) => group.reduce((n, row) => n + (row.stats[i] != null), 0));
       for (const row of group) {
         if (!row.rid) continue;
         let sum = 0, totalWeight = 0;
-        weights[role].forEach((weight, i) => {
+        roleWeights[role].forEach((weight, i) => {
           if (!weight || row.stats[i] == null) return;
           sum += weight * (counts[i] * row.percentiles[i] + 30 * row.roleRanks[i]) / (counts[i] + 30);
           totalWeight += weight;

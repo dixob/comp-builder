@@ -1,4 +1,13 @@
-import {scoreRoleGames} from './role-performance.mjs';
+import {scoreRoleGames} from './role-performance.mjs?v=duo-weights';
+
+// Duos grade KDA, CS/min, damage/min and kill participation in that order.
+// The individual Leaderboard retains the default weights.
+const duoWeights = {
+  BOTTOM: [40,30,30,0],
+  MIDDLE: [40,30,30,0],
+  JUNGLE: [20,20,25,35],
+  UTILITY: [15,0,35,50],
+};
 
 const lanes = [['BOTTOM', 'UTILITY'], ['MIDDLE', 'JUNGLE']];
 
@@ -24,7 +33,7 @@ export function duoPerformance(stacks) {
       }
     }
   }
-  for (const {row, score} of scoreRoleGames(byRole)) row.score = score;
+  for (const {row, score} of scoreRoleGames(byRole, duoWeights)) row.score = score;
 
   const totals = new Map();
   const empty = () => ({ka:0, d:0, cs:0, dmg:0, secs:0, kpSum:0, kpGames:0, score:0});

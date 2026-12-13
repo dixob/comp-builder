@@ -4278,11 +4278,11 @@ function duoRows(pairs, first, second, minimum, performance = new Map()) {
       maximum * (key ? row.stats.timeline?.[key]?.score ?? 0.5 : fractions[i]));
     row.rating = Number(row.points.reduce((sum, points) => sum + points, 0).toFixed(1));
   }
-  rows.sort((a, b) => b.rating - a.rating ||
+  rows.sort((a, b) => b.rating - a.rating || b.games - a.games ||
     a.left.localeCompare(b.left) || a.right.localeCompare(b.right));
   rows.forEach((row, i) => {
     const prev = rows[i - 1];
-    row.rank = prev && row.rating === prev.rating ? prev.rank : i + 1;
+    row.rank = prev && row.rating === prev.rating && row.games === prev.games ? prev.rank : i + 1;
   });
   return rows;
 }
@@ -4304,7 +4304,7 @@ const duoCache = new WeakMap();
 let scoreDuos;
 async function loadDuoPerformance() {
   try {
-    ({duoPerformance: scoreDuos} = await import("./static/duo-performance.mjs"));
+    ({duoPerformance: scoreDuos} = await import("./static/duo-performance.mjs?v=duo-weights"));
   } catch {
     if (page === "duos") $("#ranked").innerHTML = '<p class="hint">Could not load duo ratings. Reload the page to retry.</p>';
     return;
@@ -4359,8 +4359,8 @@ function renderDuosPane() {
     <p>Each timeline stat is ranked against games in the same roles, with ten average games added. Missing stats receive half credit. Select a rating for averages and game counts.</p>` : ""}
     <p>We average both players’ scores in each shared five-stack game, then add ten average games to temper small samples. Both teams provide benchmarks by role and champion. Games under five minutes are excluded.</p>
     <p>KDA is kills plus assists divided by deaths, with a minimum denominator of one. KP is the share of team kills a player helped secure.</p>
-    <p>Bot and mid use 30% KDA, 30% CS/min and 40% damage/min. Jungle uses 25% KDA, 20% CS/min, 20% damage/min and 35% kill participation. Support uses 35% KDA, 15% damage/min and 50% kill participation. A team with zero kills skips kill participation.</p>
-    <p>Equal ratings share a rank.</p>
+    <p>Bot and mid use 40% KDA, 30% CS/min and 30% damage/min. Jungle uses 20% KDA, 20% CS/min, 25% damage/min and 35% kill participation. Support uses 15% KDA, 35% damage/min and 50% kill participation. A team with zero kills skips kill participation.</p>
+    <p>When displayed ratings tie, the duo with more games together ranks higher. Duos with the same rating and game count share a rank.</p>
   </details>
   <div class="pf-switch duo-switch" role="group" aria-label="Duo roles">
     ${[["BOTTOM","Bot / Support"],["MIDDLE","Mid / Jungle"]].map(([lane,label]) =>
