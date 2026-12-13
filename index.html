@@ -455,6 +455,51 @@
   .page-tabs { margin-bottom: var(--sp-4); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .page-tabs::-webkit-scrollbar { display: none; }
   .page-tabs button { font-size: 13px; padding: 7px 16px; white-space: nowrap; flex: none; }
+
+  /* Org chart */
+  .org-chart { max-width: 1120px; margin: 0 auto var(--sp-4); }
+  .org-motto { text-align: center; color: var(--text-secondary); margin: 0 0 var(--sp-5); }
+  .org-person {
+    display: flex; align-items: flex-start; gap: var(--sp-3);
+    background: var(--layer-2); padding: var(--sp-4); border-radius: var(--radius);
+  }
+  .org-person svg {
+    flex: none; width: 36px; height: 36px; padding: var(--sp-2);
+    color: var(--text-secondary); background: var(--layer-1); border-radius: 50%;
+  }
+  .org-person strong { display: block; font-size: 1rem; line-height: 22px; font-weight: 600; }
+  .org-person p { margin: var(--sp-2) 0 0; color: var(--text-secondary); }
+  .org-head { max-width: 360px; margin: auto; border: 1px solid var(--outline); }
+  .org-head svg { background: var(--accent-dim); color: var(--accent); }
+  .org-teams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; padding-top: var(--sp-5); }
+  .org-team { position: relative; padding: var(--sp-5) var(--sp-2) 0; }
+  .org-team h3 {
+    text-align: center; color: var(--text-secondary); font-size: .75rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .06em; margin: var(--sp-2) 0 var(--sp-3);
+  }
+  .org-team ul { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+  .org-teams::before, .org-team::before, .org-teams::after {
+    content: ""; position: absolute; left: 50%; top: 0; height: var(--sp-5); border-left: 1px solid var(--outline);
+  }
+  .org-teams::after {
+    top: var(--sp-5); left: calc(100% / 6); right: calc(100% / 6);
+    height: 0; border-top: 1px solid var(--outline);
+  }
+  @media (max-width: 840px) {
+    .org-head { max-width: none; }
+    .org-teams { display: block; padding: 0 0 0 var(--sp-5); }
+    .org-team { padding: var(--sp-4) 0 0; }
+    .org-team h3 { text-align: left; margin: 0 0 var(--sp-2); }
+    .org-teams::before { left: var(--sp-2); height: 100%; }
+    .org-teams::after { display: none; }
+    .org-team::before {
+      left: calc(-1 * var(--sp-4)); top: calc(var(--sp-4) + 10px);
+      width: var(--sp-3); height: 0; border-top: 1px solid var(--outline);
+    }
+    .org-team:last-child::before { height: calc(100% - var(--sp-4) - 10px); background: var(--layer-1); border-left: none; }
+    .org-person { padding: var(--sp-3); gap: var(--sp-2); }
+  }
+
   table { width: 100%; border-collapse: separate; border-spacing: 0 var(--sp-1); font-size: 14px; }
   .table-action { border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; padding: 0; cursor: pointer; }
   .table-action:focus-visible, .mh-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -2023,8 +2068,9 @@ const gamesControl = sfx => `<div class="mfloor">
 // tabs inside the comps card; as page-level features they get the full
 // width, survive role locks, and stop crowding the comps tab strip.
 const PAGE_TITLE = { profiles: "Player profiles", history: "Match history",
-  board: "Leaderboard", bans: "Wall of Shame" };
-let page = typeof location !== "undefined" && new URLSearchParams(location.search).get("page") === "schedule" ? "schedule" : "builder";
+  board: "Leaderboard", bans: "Wall of Shame", org: "Org Chart" };
+const requestedPage = typeof location !== "undefined" && new URLSearchParams(location.search).get("page");
+let page = ["schedule", "org"].includes(requestedPage) ? requestedPage : "builder";
 let schedulerModule, schedulerLoad;
 
 const pageNav = () => `<nav class="tabs page-tabs">
@@ -2034,7 +2080,50 @@ const pageNav = () => `<nav class="tabs page-tabs">
     <button data-page="history" class="${page === "history" ? "active" : ""}" title="Every game where one whole team was our five registered accounts — the group's shared match history, with full scoreboards">Match history</button>
     <button data-page="board" class="${page === "board" ? "active" : ""}" title="The squad ranked by any metric — win rate, KDA, damage, kill participation, and more">Leaderboard</button>
     <button data-page="bans" class="${page === "bans" ? "active" : ""}">Ban List</button>
+    <button data-page="org" class="${page === "org" ? "active" : ""}">Org Chart</button>
   </nav>`;
+
+function renderOrgPane() {
+  const person = (name, title, duty, icon) => `
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${icon}"/>
+    </svg>
+    <div><strong>${name}</strong>${title}<p>${duty}</p></div>`;
+
+  const teams = [
+    ["Product Management", [
+      ["Griffin", "Product Manager, UI/UX", "Makes the Lock In button impossible to miss. We still miss it.",
+        "M3 3h18v18H3z M3 9h18 M10 9v12"],
+      ["Brendan", "Product Manager, Scoring & Algorithms", "Explains why the best comp puts you on support.",
+        "M19 5V3H5l9 9-9 9h14v-2"],
+    ]],
+    ["Quality Assurance", [
+      ["Malik", "QA Engineer, Feature Testing", "Checks what happens when all five players pick mid.",
+        "M12 3l8 3v6q0 5-8 9-8-4-8-9V6z M8 12l3 3 5-6"],
+      ["Sam", "QA Engineer, Regression Testing", "Confirms the bug we fixed last patch is back in ranked.",
+        "M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2"],
+    ]],
+    ["Data & People", [
+      ["David", "Data Analyst", "Tracks the win rate of “trust me, I’ve played this before.”",
+        "M4 20V10h3v10z M11 20V4h3v16z M18 20v-7h3v7z"],
+      ["Mico", "Human Resources Manager", "Mediates disputes over who called mid first. Screenshots required.",
+        "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a8 5 0 0 1 16 0v2"],
+    ]],
+  ];
+
+  $("#ranked").innerHTML = `<div class="org-chart">
+    <p class="org-motto">Seven employees. Five spots. Two people on “strategic leave.”</p>
+    <div class="org-person org-head">${person("Robert", "Head of Engineering",
+      "Built a whole app to settle an argument in champ select.",
+      "M7 6l-6 6 6 6 M17 6l6 6-6 6 M14 3l-4 18")}</div>
+    <div class="org-teams" role="group" aria-label="Teams reporting to Robert">
+      ${teams.map(([team, members]) => `<section class="org-team">
+        <h3>${team}</h3>
+        <ul>${members.map(member => `<li class="org-person">${person(...member)}</li>`).join("")}</ul>
+      </section>`).join("")}
+    </div>
+  </div>`;
+}
 
 function wirePageNav() {
   document.querySelectorAll("[data-page]").forEach(b =>
@@ -2089,6 +2178,7 @@ function render() {
     if (page === "profiles") renderProfilePane();
     else if (page === "board") renderBoardPane();
     else if (page === "bans") renderBanPane();
+    else if (page === "org") renderOrgPane();
     else renderHistoryPane();
     return;
   }
