@@ -73,3 +73,43 @@ test('both CS counts must be present to grade a participant or use them in the b
   zero.info.participants[participant].neutralMinionsKilled = 0;
   assert.equal(buildLeaderboard([zero],roster).find(r => r.rid === owner.riotId).cs,0);
 });
+
+test('duo scores reproduce individual grades only for teammates on the same scoreboard', async () => {
+  const {duoPerformance} = await import('../static/duo-performance.mjs');
+  const grades = buildLeaderboard([match], roster);
+  const game = {q:440, secs:match.info.gameDuration, us:[], them:[]};
+  for (const p of match.info.participants) {
+    const rid = roster.find(r => r.puuidHistory.includes(p.puuid))?.riotId;
+    (rid ? game.us : game.them).push({rid, role:p.teamPosition, champ:p.championId,
+      k:p.kills, d:p.deaths, a:p.assists, cs:p.totalMinionsKilled+p.neutralMinionsKilled,
+      dmg:p.totalDamageDealtToChampions});
+  }
+  const pairs = duoPerformance([game,{...game,q:420},{...game,secs:299}]);
+  assert.equal(pairs.size,2);
+  for (const [first,second] of [['BOTTOM','UTILITY'],['MIDDLE','JUNGLE']]) {
+    const a=grades.find(g=>g.role===first), b=grades.find(g=>g.role===second);
+    const pair=pairs.get(JSON.stringify([first,a.rid,b.rid]));
+    assert.equal(pair.games,1);
+    assert.equal(pair.scoreSum,(a.scoreSum+b.scoreSum)/2);
+    assert.deepEqual(pair.players.map(p=>p.kpSum),[a.kpSum,b.kpSum]);
+    assert.equal(pairs.has(JSON.stringify([first,b.rid,a.rid])),false);
+  }
+  for (const p of game.us) p.k = 0;
+  for (const pair of duoPerformance([game]).values()) {
+    assert.ok(Number.isFinite(pair.scoreSum));
+    assert.deepEqual(pair.players.map(p=>p.kpGames),[0,0]);
+  }
+  game.us.find(p=>p.role==='JUNGLE').cs=null;
+  assert.equal(duoPerformance([game]).size,1);
+});
+
+test('a short timeline cannot fabricate 15-minute leads or participation without events',async ()=>{
+  const {summarizeTimeline}=await import('../worker/src/duo-timeline.mjs');
+  const participants=match.info.participants.map((p,i)=>({puuid:p.puuid,participantId:i+1}));
+  const data={metadata:match.metadata,info:{participants,frames:[{timestamp:890000,events:[],
+    participantFrames:Object.fromEntries(participants.map(p=>[p.participantId,{totalGold:5000,xp:4000}]))}]}};
+  const owners=roster.map(p=>({puuids:p.puuidHistory}));
+  const summary=summarizeTimeline(match,data,owners);
+  assert.deepEqual(summary.BOTTOM,{gold:null,xp:null,joint:null,objectives:null});
+  assert.equal(summarizeTimeline(match,{...data,metadata:{matchId:'wrong'}},owners),null);
+});

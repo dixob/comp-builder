@@ -10,6 +10,7 @@ const players = JSON.parse(fs.readFileSync(new URL('tests/fixtures/historical-pl
 const match = JSON.parse(fs.readFileSync(new URL('tests/fixtures/recorded-flex-match.json', root)));
 const ids = JSON.parse(fs.readFileSync(new URL('tests/fixtures/recorded-match-ids.json', root)));
 const source = fs.readFileSync(new URL('worker/src/index.js', root), 'utf8')
+  .replace("'./duo-timeline.mjs'",JSON.stringify(new URL('worker/src/duo-timeline.mjs',root).href))
   .replace("'./leaderboard.mjs'",JSON.stringify(new URL('worker/src/leaderboard.mjs',root).href))
   .replace("'./scheduler.mjs'",JSON.stringify(new URL('worker/src/scheduler.mjs',root).href))
   .replace("'./scoring.generated.mjs'",JSON.stringify(new URL('worker/src/scoring.generated.mjs',root).href));
@@ -467,4 +468,47 @@ test('failed publication retries only the failed snapshot after object recreatio
   const fresh=new StateHub({storage:h.storage},h.env);await fresh.commit(await fresh.readSnapshot());
   assert.deepEqual(writes,['data']);writes.length=0;
   await fresh.commit(await fresh.readSnapshot());assert.deepEqual(writes,[]);
+});
+
+test('timeline cron summarizes the tracked team only, reuses the result and exposes no participant IDs', async t => {
+  const state=seed(), h=harness(state);
+  const participants=match.info.participants.map((p,i)=>({puuid:p.puuid,participantId:i+1}));
+  const team=match.info.participants.find(p=>state.config.riotIds.some(r=>r.puuids.includes(p.puuid))).teamId;
+  const id=role=>match.info.participants.findIndex(p=>p.teamId===team && p.teamPosition===role)+1;
+  const frames=Object.fromEntries(participants.map(({participantId:i})=>[i,{
+    totalGold:i===id('BOTTOM')?6500:5000,xp:i===id('UTILITY')?3700:4000
+  }]));
+  let calls=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    calls++;
+    assert.ok(url.endsWith('/'+match.metadata.matchId+'/timeline'));
+    return response({metadata:match.metadata,info:{participants:participants.reverse(),frames:[
+      {timestamp:60000,events:[{type:'CHAMPION_KILL',killerId:id('BOTTOM'),assistingParticipantIds:[id('UTILITY')]},
+        {type:'CHAMPION_KILL',killerId:id('TOP')}]},
+      {timestamp:900080,participantFrames:frames,events:[
+        {type:'ELITE_MONSTER_KILL',monsterType:'DRAGON',killerId:id('JUNGLE'),assistingParticipantIds:[id('MIDDLE')]}]}
+    ]}});
+  });
+  for (let i=0;i<2;i++) {
+    const tasks=[];
+    await worker.scheduled({cron:'7,22,37,52 * * * *'},h.env,{waitUntil(p){tasks.push(p);}});
+    await Promise.all(tasks);
+  }
+  const data=await (await h.hub.fetch(request('/data'))).json();
+  assert.equal(calls,1);
+  assert.deepEqual(data.players.stacks[0].timeline,{
+    BOTTOM:{gold:1500,xp:-300,joint:0.5,objectives:0},
+    MIDDLE:{gold:0,xp:0,joint:0,objectives:1}
+  });
+  assert.equal((await worker.fetch(request('/__timelines'),h.env)).status,404);
+});
+
+test('timeline rate limiting leaves the scoreboard usable and defers more requests', async t=>{
+  const h=harness(seed());
+  let calls=0;
+  t.mock.method(globalThis,'fetch',async ()=>{calls++;return new Response('',{status:429,headers:{'Retry-After':'120'}});});
+  for (let i=0;i<2;i++) await h.hub.fetch(new Request('https://state.internal/__timelines',{method:'POST'}));
+  assert.equal(calls,1);
+  assert.ok((await h.hub.readSnapshot()).ingest.retryAt>Date.now());
+  assert.equal((await (await h.hub.fetch(request('/data'))).json()).players.stacks.length,1);
 });

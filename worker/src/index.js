@@ -1,3 +1,4 @@
+import { summarizeTimeline } from './duo-timeline.mjs';
 import { buildLeaderboard } from './leaderboard.mjs';
 import { createScorer, SCORING_SOURCE_SHA } from './scoring.generated.mjs';
 export { ScheduleHub } from './scheduler.mjs';
@@ -267,7 +268,8 @@ function deriveData(state) {
       leaderboard: state.history?.version === 1
         ? buildLeaderboard(Object.values(state.history.matches || {}).filter(m => !matchExclusion(m, state.config)),
           state.config.riotIds) : undefined,
-      stacks: state.stacks || [],
+      stacks: (state.stacks || []).map(g => state.duoTimelines?.[g.id]
+        ? {...g, timeline: state.duoTimelines[g.id]} : g),
       playerPairs: Object.entries(state.playerPairs)
         .map(([k, s]) => { const [a, b] = k.split("|"); return { a, b, ...s, q: s.q || {} }; }),
       championPairs: Object.entries(state.champPairs)
@@ -424,6 +426,40 @@ async function ingestRiot(env, host, path) {
     throw e;
   }
   return r.json();
+}
+
+// Cron only. Bound requests separately from match discovery and store compact
+// summaries outside the event log so backfill does not rewrite old matches.
+async function collectDuoTimelines(env, state) {
+  const now = Date.now(), ingest = state.ingest;
+  if (now < (ingest.retryAt || 0) || now < (ingest.timelineRetryAt || 0)) return 0;
+  const summaries = state.duoTimelines ??= {};
+  const retries = ingest.timelineRetries ??= {};
+  const games = (state.stacks || []).filter(g => g.q===440 && g.secs>=300 && state.history.matches[g.id]);
+  const retained = new Set(games.map(g=>g.id));
+  for (const cache of [summaries,retries]) {
+    for (const id of Object.keys(cache)) if (!retained.has(id)) delete cache[id];
+  }
+  let added = 0;
+  for (const {id} of games.filter(g => !summaries[g.id] && !(retries[g.id] > now)).slice(0,4)) {
+    try {
+      const data = await ingestRiot(env, REGION_OF[state.config.platform],
+        '/lol/match/v5/matches/' + encodeURIComponent(id) + '/timeline');
+      const summary = summarizeTimeline(state.history.matches[id], data, state.config.riotIds);
+      if (!summary) throw new Error('Timeline could not be matched');
+      summaries[id] = summary;
+      delete retries[id];
+      added++;
+    } catch (e) {
+      if ([401,403,429].includes(e.status)) {
+        ingest.timelineRetryAt = now + (e.retryAfter || 900)*1000;
+        if (e.status===429) ingest.retryAt = ingest.timelineRetryAt;
+        break;
+      }
+      retries[id] = now + (e.status===404 ? 86400 : 3600)*1000;
+    }
+  }
+  return added;
 }
 
 async function refresh(env) {
@@ -1302,6 +1338,9 @@ export class StateHub {
         } };
         let response;
         if (path === '/refresh' && req.method === 'POST') response = await refresh(localEnv);
+        else if (path === '/__timelines' && req.method === 'POST') {
+          response = json({added: await collectDuoTimelines(this.env,state)});
+        }
         else if (path === '/__meta' && req.method === 'POST') {
           await refreshMeta(localEnv); response = json({ ok: true });
         } else return json({ error: 'not found' }, 404);
@@ -1349,7 +1388,8 @@ export default {
     }
   },
   async scheduled(_event, env, ctx) {
-    const path = _event.cron === '*/15 * * * *' ? '/refresh' : '/__meta';
+    const path = _event.cron === '*/15 * * * *' ? '/refresh'
+      : _event.cron === '7,22,37,52 * * * *' ? '/__timelines' : '/__meta';
     ctx.waitUntil(stateOwner(env).fetch(new Request('https://state.internal'+path, { method: "POST" })).then(r => {
       if (!r.ok) throw new Error(`Scheduled ${path} failed (${r.status})`);
     }));

@@ -8,6 +8,7 @@ const root = new URL('../', import.meta.url);
 const meta = JSON.parse(fs.readFileSync(new URL('data/meta.json', root), 'utf8'));
 const players = JSON.parse(fs.readFileSync(new URL('data/players.json', root), 'utf8'));
 const source = fs.readFileSync(new URL('worker/src/index.js', root), 'utf8')
+  .replace("'./duo-timeline.mjs'",JSON.stringify(new URL('worker/src/duo-timeline.mjs',root).href))
   .replace("'./leaderboard.mjs'",JSON.stringify(new URL('worker/src/leaderboard.mjs',root).href))
   .replace("'./scheduler.mjs'",JSON.stringify(new URL('worker/src/scheduler.mjs',root).href))
   .replace("'./scoring.generated.mjs'",JSON.stringify(new URL('worker/src/scoring.generated.mjs',root).href));

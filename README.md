@@ -197,3 +197,33 @@ python3 -m py_compile history_policy.py fetch_data.py build_seed.py compute_prof
 Tests use recorded Riot/OP.GG examples and mocked transport/storage. They
 verify implementation behavior; they do not establish improved predictive
 accuracy. That requires pregame records and later observed outcomes.
+
+### Duo ratings
+
+Open `?page=duos` and select a rating to see its points and sample sizes. Win rate
+and experience cover Ranked Flex games played together in those exact roles.
+Performance uses shared five-stack scoreboards. Both partners count equally.
+The individual Leaderboard and Duos reuse the same role and champion percentile
+calculations in `static/role-performance.mjs`. For a metric with n observations
+on that champion and role, the champion percentile gets weight n/(n+30).
+The remaining weight goes to the role percentile. The duo average includes
+ten neutral games worth 50 points each.
+
+Without timelines, ratings use 60 points for wins, 35 for performance and
+5 for experience. With timeline observations for a role pairing, that whole
+board uses 40, 15 and 5 points respectively, plus 15 for combined gold lead
+at 15 minutes, 5 for XP lead, 10 for team kills involving both partners and
+10 for team epic monsters involving at least one. Each metric uses a separate
+sample and per-game percentile within the pairing. Gold and XP also include
+the mirrored opponent differences. Missing observations are excluded, and
+ten neutral observations temper each metric. The filter never changes which
+model is used.
+
+Deploying the Pages front end alone enables the scoreboard rating. Deploy
+the existing Cloudflare Worker from `worker/` with `npx wrangler deploy` to
+enable timeline collection using its configured Riot key and StateHub.
+No new secret, binding, seed or migration is required for this feature.
+The internal scheduled job requests at most four retained five-stack timelines
+at minutes 7, 22, 37 and 52 each hour. Only compact pair summaries are saved.
+The published `/data` response includes them in `players.stacks[].timeline`.
+Unavailable games are retried later. Historical timelines may be unavailable.

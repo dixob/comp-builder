@@ -1040,7 +1040,8 @@
   .duo-boards h3 { margin: 0 0 var(--sp-2); font-size: 1rem; font-weight: 600; }
   .duo-boards :is(th, td):nth-child(n+3) { text-align: right; white-space: nowrap; }
   .duo-boards td:nth-child(2) { width: 100%; }
-  .duo-boards strong { color: var(--accent); font-weight: 600; }
+  .duo-stats { margin-top: var(--sp-3); color: var(--text-secondary); overflow-wrap: anywhere; }
+  .duo-stats strong { color: var(--text-primary); }
   .duo-player { display: flex; align-items: center; gap: var(--sp-2); overflow-wrap: anywhere; }
   .duo-player span { display: flex; color: var(--text-secondary); }
   .duo-switch { display: none; }
@@ -1062,7 +1063,7 @@
     .duo-boards td:is(:nth-child(2), :nth-child(5)) { grid-column: span 2; }
     .duo-boards td:nth-child(4) { text-align: left; }
     .duo-boards td:nth-child(4)::before { content: "WR "; color: var(--text-secondary); }
-    .duo-boards td:nth-child(5)::before { content: "Rank WR "; color: var(--text-secondary); }
+    .duo-boards td:nth-child(5)::before { content: "Rating "; color: var(--text-secondary); }
     .duo-player { gap: var(--sp-1); }
   }
 
@@ -4154,9 +4155,9 @@ function contestedChampions(records) {
   ).map(([champ]) => champ);
 }
 
-function leaderboardRating(t, benchmarkGames) {
-  const result = 100 * (t.wins + 5) / (t.games + 10);
-  const performance = (t.scoreSum + 500) / (t.games + 10);
+// Duo records can cover more games than the shared performance scoreboards.
+function leaderboardRating(t, benchmarkGames, result = 100 * (t.wins + 5) / (t.games + 10), stats = t) {
+  const performance = (stats.scoreSum + 500) / (stats.games + 10);
   const gameCredit = t.games / (t.games + 20);
   const benchmarkCredit = benchmarkGames / (benchmarkGames + 20);
   const points = [0.60 * result, 0.35 * performance, 5 * (gameCredit / benchmarkCredit)];
@@ -4175,15 +4176,17 @@ function showRatingBreakdown(row, scope, button) {
   const dialog = document.createElement("dialog");
   dialog.className = "lb-breakdown";
   dialog.setAttribute("aria-labelledby", "lb-detail-title");
-  const measures = [["Win rate", 60], ["Role-adjusted stats", 35], ["Experience", 5]];
+  const measures = row.timelineModel ? timelineMeasures : [["Win rate", 60], ["Role-adjusted stats", 35], ["Experience", 5]];
   dialog.innerHTML = `<div class="lb-detail-head"><div><h2 id="lb-detail-title">${esc(row.player)}’s rating</h2>
       <p class="lb-context">${scope} · ${row.games} games · ${row.wins}W–${row.games - row.wins}L</p></div>
       <form method="dialog"><button type="submit" class="lb-dismiss" autofocus aria-label="Close rating breakdown">×</button></form></div>
     <div class="lb-total"><span>Total rating</span><strong>${row.rating.toFixed(1)} <small>/ 100</small></strong></div>
     <dl>${measures.map(([label,max],i) => `<div class="lb-measure" style="--earned:${100*row.points[i]/max}%"><dt>${label}</dt>
       <dd>${esc(leaderboardPointText(row,i))} <small>/ ${max}</small></dd></div>`).join("")}</dl>
+    ${row.roles ? duoDetails(row) : ""}
+    ${row.timelineModel ? timelineDetails(row.stats) : ""}
     <p class="lb-benchmark">Full experience credit at <strong>${row.benchmarkGames} games</strong> (${row.benchmarkGames === LB_MIN_EXPERIENCE_BENCHMARK ? "minimum benchmark" : "most on this board"}).
-      ${esc(row.player)} has played ${row.games}.</p>
+      ${row.roles ? "This duo" : esc(row.player)} has played ${row.games}.</p>
     <p class="lb-benchmark">The total is rounded once, after adding the full-precision points.</p>`;
   document.body.append(dialog);
   dialog.addEventListener("click", e => {
@@ -4193,7 +4196,7 @@ function showRatingBreakdown(row, scope, button) {
   });
   dialog.addEventListener("close", () => {
     dialog.remove();
-    const trigger = button.isConnected ? button : document.querySelector(`[data-lb="${CSS.escape(row.rid)}"] .lb-rating`);
+    const trigger = button.isConnected ? button : row.roles ? document.querySelector("#duoMinimum") : document.querySelector(`[data-lb="${CSS.escape(row.rid)}"] .lb-rating`);
     trigger?.focus({preventScroll:true});
   }, {once:true});
   dialog.showModal();
@@ -4225,7 +4228,23 @@ function leaderboardRows(records, role, champion) {
 // order, so read both assignments without pooling games after a role swap.
 let duoMinimum = 5, duoLane = "BOTTOM";
 const DUO_TARGET_GAMES = 15;
-function duoRows(pairs, first, second, minimum) {
+const timelineMeasures = [
+  ["Win rate",40], ["Role-adjusted stats",15], ["Experience",5],
+  ["Gold difference at 15",15,"gold"], ["XP difference at 15",5,"xp"],
+  ["Joint kill participation",10,"joint"], ["Objective participation",10,"objectives"]
+];
+
+function timelineDetails(stats) {
+  return `<div class="duo-stats"><strong>Shared timelines</strong>${timelineMeasures.slice(3).map(([label,,key]) => {
+    const metric = stats.timeline?.[key];
+    if (!metric) return `<div>${label} · No data</div>`;
+    const average = metric.sum / metric.games;
+    const text = key === "gold" || key === "xp" ? (average>0 ? "+" : "") + Math.round(average) : pct(average);
+    return `<div>${label} · ${text} (${metric.games}g)</div>`;
+  }).join("")}</div>`;
+}
+
+function duoRows(pairs, first, second, minimum, performance = new Map()) {
   const rows = [];
   for (const {a, b, roles} of pairs) {
     for (const [left, right, key] of [[a, b, first + "|" + second], [b, a, second + "|" + first]]) {
@@ -4234,33 +4253,89 @@ function duoRows(pairs, first, second, minimum) {
       const {games, wins} = record;
       const missing = Math.max(0, DUO_TARGET_GAMES - games);
       const rankWR = (wins + missing / 2) / (games + missing);
-      rows.push({left, right, games, wins, rankWR});
+      const stats = performance.get(JSON.stringify([first, left, right])) || {games:0, scoreSum:0};
+      rows.push({left, right, games, wins, rankWR, stats, roles:[first,second],
+        player: [left,right].map(id => id.split("#")[0]).join(" + ") });
     }
   }
-  rows.sort((a, b) => b.rankWR - a.rankWR || b.games - a.games ||
+  const benchmark = Math.max(LB_MIN_EXPERIENCE_BENCHMARK, ...rows.map(r => r.games));
+  // Use one model across the entire board, independent of the minimum filter.
+  const timelineModel = [...performance].some(([key, stats]) => stats.timeline && JSON.parse(key)[0] === first);
+  for (const row of rows) {
+    Object.assign(row, leaderboardRating(row, benchmark, 100 * row.rankWR, row.stats));
+    if (timelineModel) {
+      row.timelineModel = true;
+      const fractions = [row.rankWR, row.points[1] / 35, row.points[2] / 5];
+      row.points = timelineMeasures.map(([,maximum,key], i) =>
+        maximum * (key ? row.stats.timeline?.[key]?.score ?? 0.5 : fractions[i]));
+      row.rating = Number(row.points.reduce((sum, points) => sum + points, 0).toFixed(1));
+    }
+  }
+  rows.sort((a, b) => b.rating - a.rating || b.games - a.games ||
     a.left.localeCompare(b.left) || a.right.localeCompare(b.right));
   rows.forEach((row, i) => {
     const prev = rows[i - 1];
-    row.rank = prev && row.rankWR === prev.rankWR && row.games === prev.games ? prev.rank : i + 1;
+    row.rank = prev && row.rating === prev.rating ? prev.rank : i + 1;
   });
   return rows;
 }
 
+function duoDetails(row) {
+  const {games, players} = row.stats;
+  const intro = `<p class="lb-benchmark">Scoring uses a win rate of ${pct(row.rankWR)}${row.games < DUO_TARGET_GAMES ? ` (filled to ${DUO_TARGET_GAMES} games at 50%)` : ""}.</p>`;
+  if (!games) return intro + '<p class="lb-benchmark">No shared five-stack scoreboards. Performance receives a neutral 17.5 of 35 points.</p>';
+  return intro + `<p class="lb-benchmark">Performance from ${games} shared five-stack ${games === 1 ? "game" : "games"}. Both players count equally.</p>
+    ${players.map((p,i) => `<div class="duo-stats">
+      <strong>${esc([row.left,row.right][i].split("#")[0])} · ${ROLE_LABEL[row.roles[i]]}</strong>
+      <div>KDA ${(p.ka / Math.max(1,p.d)).toFixed(2)} · KP ${p.kpGames ? pct(p.kpSum / p.kpGames) : "—"}</div>
+      <div>${(60*p.cs/p.secs).toFixed(1)} CS/min · ${Math.round(60*p.dmg/p.secs)} damage/min</div>
+      <div>Role score ${(p.score / games).toFixed(1)} / 100</div>
+    </div>`).join("")}`;
+}
+
+const duoCache = new WeakMap();
+let scoreDuos;
+async function loadDuoPerformance() {
+  try {
+    ({duoPerformance: scoreDuos} = await import("./static/duo-performance.mjs"));
+  } catch {
+    if (page === "duos") $("#ranked").innerHTML = '<p class="hint">Could not load duo ratings. Reload the page to retry.</p>';
+    return;
+  }
+  if (page === "duos") renderDuosPane();
+}
+
 function renderDuosPane() {
+  if (!scoreDuos) {
+    $("#ranked").innerHTML = '<p class="hint">Calculating duo ratings…</p>';
+    loadDuoPerformance();
+    return;
+  }
+  if (!duoCache.has(D)) duoCache.set(D, scoreDuos(D.stacks || []));
+  const performance = duoCache.get(D);
+  const breakdowns = [];
+  const hasTimelines = [...performance.values()].some(pair => pair.timeline);
   const player = (rid, role) => `<div class="duo-player" title="${esc(rid)}">
     <span aria-label="${ROLE_LABEL[role]}" role="img">${ROLE_ICON[role]}</span>${esc(rid.split("#")[0])}</div>`;
   function standings(first, second) {
     const label = ROLE_LABEL[first] + " / " + ROLE_LABEL[second];
-    const rows = duoRows(D.playerPairs, first, second, duoMinimum);
-    const body = rows.map(({rank, left, right, wins, games, rankWR}) => `<tr>
-      <td><span class="lb-rank ${["","g","s","b"][rank] || ""}">#${rank}</span></td>
-      <td>${player(left, first)}${player(right, second)}</td>
-      <td>${wins}–${games - wins}<div class="hint">${games} ${games === 1 ? "game" : "games"}</div></td>
-      <td>${pct(wins / games)}</td>
-      <td><strong>${pct(rankWR)}</strong></td>
-    </tr>`).join("");
-    return `<section class="${first === duoLane ? "active" : ""}"><h3>${label}</h3>${rows.length ? `<table aria-label="${label} rankings">
-      <thead><tr><th>#</th><th>Duo</th><th>W–L</th><th>WR</th><th>Rank WR</th></tr></thead>
+    const rows = duoRows(D.playerPairs, first, second, duoMinimum, performance);
+    const body = rows.map(row => {
+      const {rank, left, right, wins, games, rating} = row;
+      const index = breakdowns.push({row, label}) - 1;
+      return `<tr>
+        <td><span class="lb-rank ${["","g","s","b"][rank] || ""}">#${rank}</span></td>
+        <td>${player(left, first)}${player(right, second)}</td>
+        <td>${wins}–${games - wins}<div class="hint">${games} ${games === 1 ? "game" : "games"}</div></td>
+        <td>${pct(wins / games)}</td>
+        <td><button type="button" class="table-action lb-rating" data-duo-rating="${index}" aria-haspopup="dialog"
+          aria-label="Show ${esc(row.player)} rating breakdown, ${rating.toFixed(1)}">${rating.toFixed(1)}</button></td>
+      </tr>`;
+    }).join("");
+    return `<section class="${first === duoLane ? "active" : ""}"><h3>${label}</h3>
+      ${rows.length ? `<div class="hint">${rows[0].timelineModel ? "Timeline rating" : "Scoreboard rating · No timeline data"}</div>` : ""}
+      ${rows.length ? `<table aria-label="${label} rankings">
+      <thead><tr><th>#</th><th>Duo</th><th>W–L</th><th>WR</th><th>Rating</th></tr></thead>
       <tbody>${body}</tbody></table>` : '<p class="hint">No duos meet this minimum for these roles.</p>'}</section>`;
   }
 
@@ -4268,16 +4343,27 @@ function renderDuosPane() {
     <label>Minimum games together <select id="duoMinimum">
       ${[1,5,10,DUO_TARGET_GAMES,20].map(n => `<option${n === duoMinimum ? " selected" : ""}>${n}</option>`).join("")}
     </select></label>
-    <span class="hint">Ranked Flex · Role swaps count separately.${D.history?.complete === false ? " Match history is incomplete." : ""}</span>
+    <span class="hint">Ranked Flex · Select a rating for the breakdown.${D.history?.complete === false ? " Match history is incomplete." : ""}</span>
   </div>
   <details class="lb-method"><summary>How duos are ranked</summary>
-    <p>WR shows the actual record. Rank WR fills any games short of ${DUO_TARGET_GAMES} at a 50% win rate. For example, 5–0 ranks at 66.7%, while 13–2 keeps its full 86.7%. More games played break ties. Identical records share a rank.</p>
+    <p>The scoreboard rating uses 60 points for wins, 35 for performance and 5 for experience. The table shows actual wins and losses. For scoring, each game short of ${DUO_TARGET_GAMES} counts as half a win. Role swaps count separately.</p>
+    ${hasTimelines ? `<p>Boards with timeline data use 40 points for wins, 15 for performance and 5 for experience. At 15 minutes, the duo’s combined gold lead over its opposing roles earns up to 15 points and its XP lead earns up to 5.</p>
+    <p>Joint kill participation (10 points) tracks the share of team kills both partners helped secure. Objective participation (10 points) tracks the share of team dragons, grubs, Heralds and Barons where either partner earned a kill or assist.</p>
+    <p>Each timeline stat is ranked against games in the same roles, with ten average games added. Missing stats receive half credit. Select a rating for averages and game counts.</p>` : ""}
+    <p>We average both players’ scores in each shared five-stack game, then add ten average games to temper small samples. Both teams provide benchmarks by role and champion. Games under five minutes are excluded.</p>
+    <p>KDA is kills plus assists divided by deaths, with a minimum denominator of one. KP is the share of team kills a player helped secure.</p>
+    <p>Bot and mid use 30% KDA, 30% CS/min and 40% damage/min. Jungle uses 25% KDA, 20% CS/min, 20% damage/min and 35% kill participation. Support uses 35% KDA, 15% damage/min and 50% kill participation. A team with zero kills skips kill participation.</p>
+    <p>Experience earns up to 5 points for games together, with full credit at 50 games or the most on this board, whichever is higher. Equal ratings share a rank.</p>
   </details>
   <div class="pf-switch duo-switch" role="group" aria-label="Duo roles">
     ${[["BOTTOM","Bot / Support"],["MIDDLE","Mid / Jungle"]].map(([lane,label]) =>
       `<button type="button" class="pf-chip${lane === duoLane ? " active" : ""}" aria-pressed="${lane === duoLane}" data-duo-lane="${lane}">${label}</button>`).join("")}
   </div>
   <div class="duo-boards">${standings("BOTTOM", "UTILITY")}${standings("MIDDLE", "JUNGLE")}</div>`;
+  document.querySelectorAll("[data-duo-rating]").forEach(button => button.addEventListener("click", () => {
+    const {row, label} = breakdowns[button.dataset.duoRating];
+    showRatingBreakdown(row, label, button);
+  }));
   document.querySelectorAll("[data-duo-lane]").forEach(button => button.addEventListener("click", () => {
     duoLane = button.dataset.duoLane;
     renderDuosPane();
