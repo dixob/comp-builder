@@ -102,3 +102,14 @@ test('duo scores reproduce individual grades only for teammates on the same scor
   game.us.find(p=>p.role==='JUNGLE').cs=null;
   assert.equal(duoPerformance([game]).size,1);
 });
+
+test('a short timeline cannot fabricate 15-minute leads or participation without events',async ()=>{
+  const {summarizeTimeline}=await import('../worker/src/duo-timeline.mjs');
+  const participants=match.info.participants.map((p,i)=>({puuid:p.puuid,participantId:i+1}));
+  const data={metadata:match.metadata,info:{participants,frames:[{timestamp:890000,events:[],
+    participantFrames:Object.fromEntries(participants.map(p=>[p.participantId,{totalGold:5000,xp:4000}]))}]}};
+  const owners=roster.map(p=>({puuids:p.puuidHistory}));
+  const summary=summarizeTimeline(match,data,owners);
+  assert.deepEqual(summary.BOTTOM,{gold:null,xp:null,joint:null,objectives:null});
+  assert.equal(summarizeTimeline(match,{...data,metadata:{matchId:'wrong'}},owners),null);
+});

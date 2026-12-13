@@ -346,3 +346,29 @@ test('equal duo records are separated by joint performance and expose earned poi
     assert.equal(r.rating,Number((36+r.points[1]+3.5).toFixed(1)));
   }
 });
+
+test('timeline boards award the seven weights, using neutral credit only for absent metrics', () => {
+  const {ctx}=context();
+  ctx.pairs=['A','B'].map(a=>({a,b:'J',roles:{'MIDDLE|JUNGLE':{games:50,wins:30}}}));
+  ctx.stats=new Map([['["MIDDLE","A","J"]',{games:10,scoreSum:500,timeline:{
+    gold:{score:0.8},xp:{score:0},joint:{score:0.7},objectives:{score:0.9}
+  }}]]);
+  const rows=run(ctx,'duoRows(pairs,"MIDDLE","JUNGLE",5,stats)');
+  assert.deepEqual(Array.from(rows[0].points),[24,7.5,5,12,0,7,9]);
+  assert.equal(rows[0].rating,64.5);
+  assert.deepEqual(Array.from(rows[1].points),[24,7.5,5,7.5,2.5,5,5]);
+  assert.equal(rows[1].rating,56.5);
+});
+
+test('timeline rankings separate role groups and exclude missing values from sample sizes',()=>{
+  const [game]=JSON.parse(fs.readFileSync(new URL('data/players.json',root),'utf8')).stacks;
+  const data=duoPerformance([game,{...game,timeline:{BOTTOM:{gold:1000,xp:-100,joint:0.25,objectives:null}}}]);
+  const pair=[...data.values()].find(p=>p.timeline);
+  assert.equal(pair.games,2);
+  assert.equal(pair.timeline.gold.games,1);
+  assert.equal(pair.timeline.gold.score,5.75/11);
+  assert.equal(pair.timeline.xp.score,5.25/11);
+  assert.equal(pair.timeline.joint.score,0.5);
+  assert.equal(pair.timeline.objectives,undefined);
+  assert.equal([...data.values()].filter(p=>p.timeline).length,1);
+});

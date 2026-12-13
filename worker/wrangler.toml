@@ -7,7 +7,8 @@ command = "python3 ../scripts/build_worker_scoring.py --check"
 
 # Daily meta at 09:00 UTC; bounded player-history sweeps every 15 minutes.
 [triggers]
-crons = ["0 9 * * *", "*/15 * * * *"]
+# Backfill up to four five-stack timelines between roster sweeps.
+crons = ["0 9 * * *", "*/15 * * * *", "7,22,37,52 * * * *"]
 
 # Workers AI (free daily allocation) powers the mascot chat (POST /chat).
 [ai]
