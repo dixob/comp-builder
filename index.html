@@ -4300,26 +4300,199 @@ function duoDetails(row) {
     </div>`).join("")}`;
 }
 
-const duoCache = new WeakMap();
-let scoreDuos;
-async function loadDuoPerformance() {
-  try {
-    ({duoPerformance: scoreDuos} = await import("./static/duo-performance.mjs?v=duo-weights"));
-  } catch {
-    if (page === "duos") $("#ranked").innerHTML = '<p class="hint">Could not load duo ratings. Reload the page to retry.</p>';
-    return;
+// BEGIN generated duo scorer — run node scripts/build_duo_bundle.mjs to update
+function scoreDuos(stacks) {
+  const laner = [30, 30, 40, 0];
+  const weights = { TOP: laner, MIDDLE: laner, BOTTOM: laner, JUNGLE: [25, 20, 20, 35], UTILITY: [35, 0, 15, 50] };
+
+  function percentileRanks(rows) {
+    // Sorting each metric once also gives identical observations their midrank.
+    for (let metric = 0; metric < 4; metric++) {
+      const sorted = rows.filter(row => row.stats[metric] != null)
+        .sort((a, b) => a.stats[metric] - b.stats[metric]);
+      for (let start = 0; start < sorted.length;) {
+        let end = start + 1;
+        while (end < sorted.length && sorted[end].stats[metric] === sorted[start].stats[metric]) end++;
+        const percentile = 50 * (start + end) / sorted.length;
+        for (let i = start; i < end; i++) sorted[i].percentiles[metric] = percentile;
+        start = end;
+      }
+    }
   }
-  if (page === "duos") renderDuosPane();
+
+  // Rank all participants against the same role and champion distributions.
+  // Only tracked players have a rid. Preserve champion grouping and iteration order.
+  function* scoreRoleGames(byRole, roleWeights = weights) {
+    for (const [role, rows] of byRole) {
+      percentileRanks(rows);
+      const byChampion = new Map();
+      for (const row of rows) {
+        row.roleRanks = row.percentiles;
+        row.percentiles = [];
+        if (!byChampion.has(row.champ)) byChampion.set(row.champ, []);
+        byChampion.get(row.champ).push(row);
+      }
+      for (const [champ, group] of byChampion) {
+        percentileRanks(group);
+        const counts = roleWeights[role].map((_, i) => group.reduce((n, row) => n + (row.stats[i] != null), 0));
+        for (const row of group) {
+          if (!row.rid) continue;
+          let sum = 0, totalWeight = 0;
+          roleWeights[role].forEach((weight, i) => {
+            if (!weight || row.stats[i] == null) return;
+            sum += weight * (counts[i] * row.percentiles[i] + 30 * row.roleRanks[i]) / (counts[i] + 30);
+            totalWeight += weight;
+          });
+          yield {row, role, champ, score: sum / totalWeight};
+        }
+      }
+    }
+  }
+
+  // Duos grade KDA, CS/min, damage/min and kill participation in that order.
+  // The individual Leaderboard retains the default weights.
+  const duoWeights = {
+    BOTTOM: [40,30,30,0],
+    MIDDLE: [40,30,30,0],
+    JUNGLE: [20,20,25,35],
+    UTILITY: [15,0,35,50],
+  };
+
+  const lanes = [['BOTTOM', 'UTILITY'], ['MIDDLE', 'JUNGLE']];
+
+  // Match history exposes full scoreboards for five-stacks. Use both teams as
+  // benchmarks, but credit only partners who played together in this game.
+  function duoPerformance(stacks) {
+    const byRole = new Map(lanes.flat().map(role => [role, []]));
+    const games = [];
+    for (const game of stacks) {
+      if (game.q !== 440 || !Number.isFinite(game.secs) || game.secs < 300 ||
+          game.us?.length !== 5 || game.them?.length !== 5) continue;
+      const team = new Map();
+      games.push({team, timeline:game.timeline});
+      for (const side of [game.us, game.them]) {
+        const kills = side.reduce((sum, p) => sum + (Number.isFinite(p.k) ? p.k : NaN), 0);
+        for (const {rid, role, champ, k, d, a, cs, dmg} of side) {
+          if (!byRole.has(role) || !champ || ![k,d,a,cs,dmg].every(Number.isFinite)) continue;
+          const ka = k + a, secs = game.secs, kp = kills > 0 ? ka / kills : null;
+          const row = {rid: side === game.us ? rid : null, champ, ka, d, cs, dmg, secs, kp,
+            stats:[ka / Math.max(1,d), cs * 60 / secs, dmg * 60 / secs, kp], percentiles:[]};
+          byRole.get(role).push(row);
+          if (row.rid) team.set(role, row);
+        }
+      }
+    }
+    for (const {row, score} of scoreRoleGames(byRole, duoWeights)) row.score = score;
+
+    const totals = new Map();
+    const empty = () => ({ka:0, d:0, cs:0, dmg:0, secs:0, kpSum:0, kpGames:0, score:0});
+    const samples = {BOTTOM:[], MIDDLE:[]};
+    for (const {team, timeline} of games) {
+      for (const [first, second] of lanes) {
+        const left = team.get(first), right = team.get(second);
+        if (!left || !right || left.rid === right.rid) continue;
+        const key = JSON.stringify([first, left.rid, right.rid]);
+        if (!totals.has(key)) totals.set(key, {games:0, scoreSum:0, players:[empty(),empty()]});
+        const pair = totals.get(key);
+        if (timeline?.[first]) samples[first].push({pair, values:timeline[first]});
+        pair.games++;
+        pair.scoreSum += (left.score + right.score) / 2;
+        [left,right].forEach((row, i) => {
+          const t = pair.players[i];
+          for (const stat of ['ka','d','cs','dmg','secs','score']) t[stat] += row[stat];
+          if (row.kp != null) { t.kpSum += row.kp; t.kpGames++; }
+        });
+      }
+    }
+    for (const lane of Object.values(samples)) gradeTimelines(lane);
+    return totals;
+  }
+
+  // Compare each observed value with other games in the same lane pairing.
+  // Mirrored opponent differences make zero gold/XP exactly neutral. Ties get
+  // their midrank. Ten neutral games dampen small samples per metric.
+  function gradeTimelines(samples) {
+    for (const key of ['gold','xp','joint','objectives']) {
+      const observed = samples.filter(s => Number.isFinite(s.values[key]));
+      const values = observed.map(s => s.values[key]);
+      if (key==='gold' || key==='xp') values.push(...values.map(v=>-v));
+      values.sort((a,b)=>a-b);
+      const ranks = new Map();
+      for (let i=0; i<values.length;) {
+        let end = i+1;
+        while (end<values.length && values[end]===values[i]) end++;
+        ranks.set(values[i], (i+end)/(2*values.length));
+        i=end;
+      }
+      for (const {pair,values:metrics} of observed) {
+        const stats = pair.timeline ??= {};
+        const m = stats[key] ??= {games:0, sum:0, scoreSum:0};
+        m.games++;
+        m.sum += metrics[key];
+        m.scoreSum += ranks.get(metrics[key]);
+        m.score = (m.scoreSum + 5)/(m.games + 10);
+      }
+    }
+  }
+  return duoPerformance(stacks);
+}
+// END generated duo scorer
+
+// A silent refresh creates new objects even when no scoreboards changed.
+// Compare the exact scoring input, including any new timeline observations.
+let duoJob;
+function prepareDuos(stacks) {
+  if (duoJob?.stacks === stacks) return duoJob;
+  const input = JSON.stringify(stacks);
+  if (duoJob?.input === input) {
+    duoJob.stacks = stacks;
+    return duoJob;
+  }
+  duoJob?.cancel();
+  let worker, url, timer;
+  function cancel() {
+    clearTimeout(timer);
+    worker?.terminate();
+    if (url) URL.revokeObjectURL(url);
+  }
+  const job = duoJob = {stacks, input, cancel};
+  function finish(result) {
+    if (job !== duoJob || job.result) return;
+    cancel();
+    job.result = result;
+    if (page === "duos") renderDuosPane();
+  }
+  function fallback() {
+    if (job === duoJob && !job.result) finish(scoreDuos(stacks));
+  }
+  if (!stacks.length || typeof Worker === "undefined") {
+    job.result = scoreDuos(stacks);
+    return job;
+  }
+  try {
+    // Only the bundled function is executable. Match data travels by message.
+    const code = `"use strict";\n${scoreDuos}\nself.onmessage = e => self.postMessage(scoreDuos(JSON.parse(e.data)));`;
+    url = URL.createObjectURL(new Blob([code], {type:"text/javascript"}));
+    worker = new Worker(url);
+    worker.onmessage = event => finish(event.data);
+    worker.onerror = event => { event.preventDefault(); fallback(); };
+    worker.onmessageerror = fallback;
+    timer = setTimeout(fallback, 2000);
+    worker.postMessage(input);
+  } catch {
+    // Some browsers block blob workers. The same local scorer still works.
+    cancel();
+    job.result = scoreDuos(stacks);
+  }
+  return job;
 }
 
 function renderDuosPane() {
-  if (!scoreDuos) {
-    $("#ranked").innerHTML = '<p class="hint">Calculating duo ratings…</p>';
-    loadDuoPerformance();
+  const {result: performance} = prepareDuos(D.stacks || []);
+  if (!performance) {
+    $("#ranked").innerHTML = '<p class="hint" role="status">Calculating duo ratings…</p>';
     return;
   }
-  if (!duoCache.has(D)) duoCache.set(D, scoreDuos(D.stacks || []));
-  const performance = duoCache.get(D);
   const breakdowns = [];
   const hasTimelines = [...performance.values()].some(pair => pair.timeline);
   const player = (rid, role) => `<div class="duo-player" title="${esc(rid)}">
@@ -4905,6 +5078,7 @@ function applyData(players, meta, profiles) {
     champPairIdx[cp.pa + "|" + cp.a + ":" + cp.pb + "|" + cp.b] = cp;
   for (const pp of D.playerPairs)
     playerPairIdx[[pp.a, pp.b].sort().join("|")] = pp;
+  prepareDuos(D.stacks || []);
   renderChips();
   render();
 }
