@@ -1062,7 +1062,7 @@
     .duo-boards td:is(:nth-child(2), :nth-child(5)) { grid-column: span 2; }
     .duo-boards td:nth-child(4) { text-align: left; }
     .duo-boards td:nth-child(4)::before { content: "WR "; color: var(--text-secondary); }
-    .duo-boards td:nth-child(5)::before { content: "Adjusted "; color: var(--text-secondary); }
+    .duo-boards td:nth-child(5)::before { content: "Rank WR "; color: var(--text-secondary); }
     .duo-player { gap: var(--sp-1); }
   }
 
@@ -4224,6 +4224,7 @@ function leaderboardRows(records, role, champion) {
 // flexView has already selected the Flex records. Pair keys follow Riot ID
 // order, so read both assignments without pooling games after a role swap.
 let duoMinimum = 5, duoLane = "BOTTOM";
+const DUO_TARGET_GAMES = 15;
 function duoRows(pairs, first, second, minimum) {
   const rows = [];
   for (const {a, b, roles} of pairs) {
@@ -4231,14 +4232,16 @@ function duoRows(pairs, first, second, minimum) {
       const record = roles?.[key];
       if (!record || record.games < minimum) continue;
       const {games, wins} = record;
-      rows.push({left, right, games, wins, adjusted: (wins + 5) / (games + 10)});
+      const missing = Math.max(0, DUO_TARGET_GAMES - games);
+      const rankWR = (wins + missing / 2) / (games + missing);
+      rows.push({left, right, games, wins, rankWR});
     }
   }
-  rows.sort((a, b) => b.adjusted - a.adjusted || b.games - a.games ||
+  rows.sort((a, b) => b.rankWR - a.rankWR || b.games - a.games ||
     a.left.localeCompare(b.left) || a.right.localeCompare(b.right));
   rows.forEach((row, i) => {
     const prev = rows[i - 1];
-    row.rank = prev && row.adjusted === prev.adjusted && row.games === prev.games ? prev.rank : i + 1;
+    row.rank = prev && row.rankWR === prev.rankWR && row.games === prev.games ? prev.rank : i + 1;
   });
   return rows;
 }
@@ -4249,26 +4252,26 @@ function renderDuosPane() {
   function standings(first, second) {
     const label = ROLE_LABEL[first] + " / " + ROLE_LABEL[second];
     const rows = duoRows(D.playerPairs, first, second, duoMinimum);
-    const body = rows.map(({rank, left, right, wins, games, adjusted}) => `<tr>
+    const body = rows.map(({rank, left, right, wins, games, rankWR}) => `<tr>
       <td><span class="lb-rank ${["","g","s","b"][rank] || ""}">#${rank}</span></td>
       <td>${player(left, first)}${player(right, second)}</td>
       <td>${wins}–${games - wins}<div class="hint">${games} ${games === 1 ? "game" : "games"}</div></td>
       <td>${pct(wins / games)}</td>
-      <td><strong>${pct(adjusted)}</strong></td>
+      <td><strong>${pct(rankWR)}</strong></td>
     </tr>`).join("");
     return `<section class="${first === duoLane ? "active" : ""}"><h3>${label}</h3>${rows.length ? `<table aria-label="${label} rankings">
-      <thead><tr><th>#</th><th>Duo</th><th>W–L</th><th>WR</th><th>Adjusted</th></tr></thead>
+      <thead><tr><th>#</th><th>Duo</th><th>W–L</th><th>WR</th><th>Rank WR</th></tr></thead>
       <tbody>${body}</tbody></table>` : '<p class="hint">No duos meet this minimum for these roles.</p>'}</section>`;
   }
 
   $("#ranked").innerHTML = `<div class="lb-controls">
     <label>Minimum games together <select id="duoMinimum">
-      ${[1,5,10,20].map(n => `<option${n === duoMinimum ? " selected" : ""}>${n}</option>`).join("")}
+      ${[1,5,10,DUO_TARGET_GAMES,20].map(n => `<option${n === duoMinimum ? " selected" : ""}>${n}</option>`).join("")}
     </select></label>
     <span class="hint">Ranked Flex · Role swaps count separately.${D.history?.complete === false ? " Match history is incomplete." : ""}</span>
   </div>
   <details class="lb-method"><summary>How duos are ranked</summary>
-    <p>WR is the win rate in games played together in the listed roles. To give short streaks less weight, we add five wins and five losses when calculating adjusted win rate. Duos rank by adjusted win rate, then by games played. Identical records share a rank.</p>
+    <p>WR shows the actual record. Rank WR fills any games short of ${DUO_TARGET_GAMES} at a 50% win rate. For example, 5–0 ranks at 66.7%, while 13–2 keeps its full 86.7%. More games played break ties. Identical records share a rank.</p>
   </details>
   <div class="pf-switch duo-switch" role="group" aria-label="Duo roles">
     ${[["BOTTOM","Bot / Support"],["MIDDLE","Mid / Jungle"]].map(([lane,label]) =>

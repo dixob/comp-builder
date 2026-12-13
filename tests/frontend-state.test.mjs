@@ -285,7 +285,7 @@ test('Org Chart shows the seven-person team independently of squad selection', (
   assert.equal(run(ctx, 'Object.values(included).some(Boolean)'), false);
 });
 
-test('Duos respects exact role assignments, minimum games, adjusted rates and ties', () => {
+test('Duos respects exact role assignments, minimum games, ranking win rates and ties', () => {
   const { ctx } = context();
   ctx.pairs = [
     {a:'A', b:'B', roles:{
@@ -298,8 +298,8 @@ test('Duos respects exact role assignments, minimum games, adjusted rates and ti
     {a:'I', b:'J', games:100, wins:100},
   ];
   const rows = run(ctx, 'duoRows(pairs, "BOTTOM", "UTILITY", 5)');
-  assert.deepEqual(Array.from(rows, r => [r.rank,r.left,r.right,r.adjusted]), [
-    [1,'D','C',19/30], [2,'G','H',0.6], [3,'A','B',0.6], [3,'E','F',0.6],
+  assert.deepEqual(Array.from(rows, r => [r.rank,r.left,r.right,r.rankWR]), [
+    [1,'D','C',0.7], [2,'G','H',9.5/15], [3,'A','B',0.6], [3,'E','F',0.6],
   ]);
   const mid = run(ctx, 'duoRows(pairs, "MIDDLE", "JUNGLE", 5)');
   assert.deepEqual(Array.from(mid, r => [r.left,r.right,r.games,r.wins]), [['B','A',8,5]]);
@@ -315,6 +315,15 @@ test('Duos renders both standings, escapes names and handles missing records', (
   assert.match(html, /&lt;Bot&gt;/);
   assert.match(html, /9–3/);
   assert.match(html, /75\.0%/);
-  assert.match(html, /63\.6%/);
+  assert.match(html, /<strong>70\.0%<\/strong>/);
   assert.match(html, /Mid \/ Jungle[\s\S]*No duos/);
+});
+
+test('Duos fills only the games missing from 15 at 50% without changing real records', () => {
+  const {ctx} = context();
+  for (const [games, wins, expected] of [[5,5,10/15], [14,3,3.5/15], [15,13,13/15], [16,13,13/16]]) {
+    ctx.pairs = [{a:'A', b:'B', roles:{'MIDDLE|JUNGLE':{games,wins}}}];
+    const [row] = run(ctx, 'duoRows(pairs, "MIDDLE", "JUNGLE", 5)');
+    assert.deepEqual([row.games,row.wins,row.rankWR], [games,wins,expected]);
+  }
 });
