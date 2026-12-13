@@ -458,7 +458,6 @@
 
   /* Org chart */
   .org-chart { max-width: 1120px; margin: 0 auto var(--sp-4); }
-  .org-motto { text-align: center; color: var(--text-secondary); margin: 0 0 var(--sp-5); }
   .org-person {
     display: flex; align-items: flex-start; gap: var(--sp-3);
     background: var(--layer-2); padding: var(--sp-4); border-radius: var(--radius);
@@ -467,8 +466,8 @@
     flex: none; width: 36px; height: 36px; padding: var(--sp-2);
     color: var(--text-secondary); background: var(--layer-1); border-radius: 50%;
   }
-  .org-person strong { display: block; font-size: 1rem; line-height: 22px; font-weight: 600; }
-  .org-person p { margin: var(--sp-2) 0 0; color: var(--text-secondary); }
+  .org-person strong { display: block; color: var(--text-primary); font-size: 1rem; line-height: 22px; font-weight: 600; }
+  .org-person div { color: var(--text-secondary); }
   .org-head { max-width: 360px; margin: auto; border: 1px solid var(--outline); }
   .org-head svg { background: var(--accent-dim); color: var(--accent); }
   .org-teams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; padding-top: var(--sp-5); }
@@ -2084,37 +2083,29 @@ const pageNav = () => `<nav class="tabs page-tabs">
   </nav>`;
 
 function renderOrgPane() {
-  const person = (name, title, duty, icon) => `
+  const person = (name, title, icon) => `
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="${icon}"/>
     </svg>
-    <div><strong>${name}</strong>${title}<p>${duty}</p></div>`;
+    <div><strong>${name}</strong>${title}</div>`;
 
   const teams = [
     ["Product Management", [
-      ["Griffin", "Product Manager, UI/UX", "Makes the Lock In button impossible to miss. We still miss it.",
-        "M3 3h18v18H3z M3 9h18 M10 9v12"],
-      ["Brendan", "Product Manager, Scoring & Algorithms", "Explains why the best comp puts you on support.",
-        "M19 5V3H5l9 9-9 9h14v-2"],
+      ["Griffin", "Product Manager, UI/UX", "M3 3h18v18H3z M3 9h18 M10 9v12"],
+      ["Brendan", "Product Manager, Scoring & Algorithms", "M19 5V3H5l9 9-9 9h14v-2"],
     ]],
     ["Quality Assurance", [
-      ["Malik", "QA Engineer, Feature Testing", "Checks what happens when all five players pick mid.",
-        "M12 3l8 3v6q0 5-8 9-8-4-8-9V6z M8 12l3 3 5-6"],
-      ["Sam", "QA Engineer, Regression Testing", "Confirms the bug we fixed last patch is back in ranked.",
-        "M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2"],
+      ["Malik", "QA Engineer, Feature Testing", "M12 3l8 3v6q0 5-8 9-8-4-8-9V6z M8 12l3 3 5-6"],
+      ["Sam", "QA Engineer, Regression Testing", "M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2"],
     ]],
     ["Data & People", [
-      ["David", "Data Analyst", "Tracks the win rate of “trust me, I’ve played this before.”",
-        "M4 20V10h3v10z M11 20V4h3v16z M18 20v-7h3v7z"],
-      ["Mico", "Human Resources Manager", "Mediates disputes over who called mid first. Screenshots required.",
-        "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a8 5 0 0 1 16 0v2"],
+      ["David", "Data Analyst", "M4 20V10h3v10z M11 20V4h3v16z M18 20v-7h3v7z"],
+      ["Mico", "Human Resources Manager", "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a8 5 0 0 1 16 0v2"],
     ]],
   ];
 
   $("#ranked").innerHTML = `<div class="org-chart">
-    <p class="org-motto">Seven employees. Five spots. Two people on “strategic leave.”</p>
     <div class="org-person org-head">${person("Robert", "Head of Engineering",
-      "Built a whole app to settle an argument in champ select.",
       "M7 6l-6 6 6 6 M17 6l6 6-6 6 M14 3l-4 18")}</div>
     <div class="org-teams" role="group" aria-label="Teams reporting to Robert">
       ${teams.map(([team, members]) => `<section class="org-team">
