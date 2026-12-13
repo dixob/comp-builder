@@ -201,7 +201,7 @@ accuracy. That requires pregame records and later observed outcomes.
 ### Duo ratings
 
 Open `?page=duos` and select a rating to see its points and sample sizes. Win rate
-and experience cover Ranked Flex games played together in those exact roles.
+covers Ranked Flex games played together in those exact roles.
 Performance uses shared five-stack scoreboards. Both partners count equally.
 The individual Leaderboard and Duos reuse the same role and champion percentile
 calculations in `static/role-performance.mjs`. For a metric with n observations
@@ -209,11 +209,11 @@ on that champion and role, the champion percentile gets weight n/(n+30).
 The remaining weight goes to the role percentile. The duo average includes
 ten neutral games worth 50 points each.
 
-Without timelines, ratings use 60 points for wins, 35 for performance and
-5 for experience. With timeline observations for a role pairing, that whole
-board uses 40, 15 and 5 points respectively, plus 15 for combined gold lead
-at 15 minutes, 5 for XP lead, 10 for team kills involving both partners and
-10 for team epic monsters involving at least one. Each metric uses a separate
+The weights are normalized to 100 points. Without timelines the relative
+weights are 60 for win rate and 35 for performance. With timelines they are
+40 for win rate, 15 for performance, 15 for combined gold lead at 15 minutes,
+5 for XP lead, 10 for team kills involving both partners and 10 for team
+epic monsters involving at least one. Each metric uses a separate
 sample and per-game percentile within the pairing. Gold and XP also include
 the mirrored opponent differences. Missing observations are excluded, and
 ten neutral observations temper each metric. The filter never changes which

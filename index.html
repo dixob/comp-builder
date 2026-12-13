@@ -4155,9 +4155,13 @@ function contestedChampions(records) {
   ).map(([champ]) => champ);
 }
 
-// Duo records can cover more games than the shared performance scoreboards.
-function leaderboardRating(t, benchmarkGames, result = 100 * (t.wins + 5) / (t.games + 10), stats = t) {
-  const performance = (stats.scoreSum + 500) / (stats.games + 10);
+function rolePerformance(stats) {
+  return (stats.scoreSum + 500) / (stats.games + 10);
+}
+
+function leaderboardRating(t, benchmarkGames) {
+  const result = 100 * (t.wins + 5) / (t.games + 10);
+  const performance = rolePerformance(t);
   const gameCredit = t.games / (t.games + 20);
   const benchmarkCredit = benchmarkGames / (benchmarkGames + 20);
   const points = [0.60 * result, 0.35 * performance, 5 * (gameCredit / benchmarkCredit)];
@@ -4168,7 +4172,7 @@ function leaderboardRating(t, benchmarkGames, result = 100 * (t.wins + 5) / (t.g
 
 function leaderboardPointText(row, index) {
   const rounded = row.points[index].toFixed(2);
-  if (index === 2 && row.games < row.benchmarkGames && rounded === "5.00") return "<5.00";
+  if (!row.roles && index === 2 && row.games < row.benchmarkGames && rounded === "5.00") return "<5.00";
   return rounded;
 }
 
@@ -4176,17 +4180,17 @@ function showRatingBreakdown(row, scope, button) {
   const dialog = document.createElement("dialog");
   dialog.className = "lb-breakdown";
   dialog.setAttribute("aria-labelledby", "lb-detail-title");
-  const measures = row.timelineModel ? timelineMeasures : [["Win rate", 60], ["Role-adjusted stats", 35], ["Experience", 5]];
+  const measures = row.measures ?? [["Win rate", 60], ["Role-adjusted stats", 35], ["Experience", 5]];
   dialog.innerHTML = `<div class="lb-detail-head"><div><h2 id="lb-detail-title">${esc(row.player)}’s rating</h2>
       <p class="lb-context">${scope} · ${row.games} games · ${row.wins}W–${row.games - row.wins}L</p></div>
       <form method="dialog"><button type="submit" class="lb-dismiss" autofocus aria-label="Close rating breakdown">×</button></form></div>
     <div class="lb-total"><span>Total rating</span><strong>${row.rating.toFixed(1)} <small>/ 100</small></strong></div>
     <dl>${measures.map(([label,max],i) => `<div class="lb-measure" style="--earned:${100*row.points[i]/max}%"><dt>${label}</dt>
-      <dd>${esc(leaderboardPointText(row,i))} <small>/ ${max}</small></dd></div>`).join("")}</dl>
+      <dd>${esc(leaderboardPointText(row,i))} <small>/ ${Number(max.toFixed(2))}</small></dd></div>`).join("")}</dl>
     ${row.roles ? duoDetails(row) : ""}
     ${row.timelineModel ? timelineDetails(row.stats) : ""}
-    <p class="lb-benchmark">Full experience credit at <strong>${row.benchmarkGames} games</strong> (${row.benchmarkGames === LB_MIN_EXPERIENCE_BENCHMARK ? "minimum benchmark" : "most on this board"}).
-      ${row.roles ? "This duo" : esc(row.player)} has played ${row.games}.</p>
+    ${row.roles ? "" : `<p class="lb-benchmark">Full experience credit at <strong>${row.benchmarkGames} games</strong> (${row.benchmarkGames === LB_MIN_EXPERIENCE_BENCHMARK ? "minimum benchmark" : "most on this board"}).
+      ${esc(row.player)} has played ${row.games}.</p>`}
     <p class="lb-benchmark">The total is rounded once, after adding the full-precision points.</p>`;
   document.body.append(dialog);
   dialog.addEventListener("click", e => {
@@ -4228,14 +4232,19 @@ function leaderboardRows(records, role, champion) {
 // order, so read both assignments without pooling games after a role swap.
 let duoMinimum = 5, duoLane = "BOTTOM";
 const DUO_TARGET_GAMES = 15;
-const timelineMeasures = [
-  ["Win rate",40], ["Role-adjusted stats",15], ["Experience",5],
+function duoWeights(measures) {
+  const total = measures.reduce((sum, [,weight]) => sum + weight, 0);
+  return measures.map(([label,weight,key]) => [label, 100 * weight / total, key]);
+}
+const scoreboardMeasures = duoWeights([["Win rate",60], ["Role-adjusted stats",35]]);
+const timelineMeasures = duoWeights([
+  ["Win rate",40], ["Role-adjusted stats",15],
   ["Gold difference at 15",15,"gold"], ["XP difference at 15",5,"xp"],
   ["Joint kill participation",10,"joint"], ["Objective participation",10,"objectives"]
-];
+]);
 
 function timelineDetails(stats) {
-  return `<div class="duo-stats"><strong>Shared timelines</strong>${timelineMeasures.slice(3).map(([label,,key]) => {
+  return `<div class="duo-stats"><strong>Shared timelines</strong>${timelineMeasures.slice(2).map(([label,,key]) => {
     const metric = stats.timeline?.[key];
     if (!metric) return `<div>${label} · No data</div>`;
     const average = metric.sum / metric.games;
@@ -4258,20 +4267,18 @@ function duoRows(pairs, first, second, minimum, performance = new Map()) {
         player: [left,right].map(id => id.split("#")[0]).join(" + ") });
     }
   }
-  const benchmark = Math.max(LB_MIN_EXPERIENCE_BENCHMARK, ...rows.map(r => r.games));
   // Use one model across the entire board, independent of the minimum filter.
   const timelineModel = [...performance].some(([key, stats]) => stats.timeline && JSON.parse(key)[0] === first);
+  const measures = timelineModel ? timelineMeasures : scoreboardMeasures;
   for (const row of rows) {
-    Object.assign(row, leaderboardRating(row, benchmark, 100 * row.rankWR, row.stats));
-    if (timelineModel) {
-      row.timelineModel = true;
-      const fractions = [row.rankWR, row.points[1] / 35, row.points[2] / 5];
-      row.points = timelineMeasures.map(([,maximum,key], i) =>
-        maximum * (key ? row.stats.timeline?.[key]?.score ?? 0.5 : fractions[i]));
-      row.rating = Number(row.points.reduce((sum, points) => sum + points, 0).toFixed(1));
-    }
+    row.timelineModel = timelineModel;
+    row.measures = measures;
+    const fractions = [row.rankWR, rolePerformance(row.stats) / 100];
+    row.points = measures.map(([,maximum,key], i) =>
+      maximum * (key ? row.stats.timeline?.[key]?.score ?? 0.5 : fractions[i]));
+    row.rating = Number(row.points.reduce((sum, points) => sum + points, 0).toFixed(1));
   }
-  rows.sort((a, b) => b.rating - a.rating || b.games - a.games ||
+  rows.sort((a, b) => b.rating - a.rating ||
     a.left.localeCompare(b.left) || a.right.localeCompare(b.right));
   rows.forEach((row, i) => {
     const prev = rows[i - 1];
@@ -4283,7 +4290,7 @@ function duoRows(pairs, first, second, minimum, performance = new Map()) {
 function duoDetails(row) {
   const {games, players} = row.stats;
   const intro = `<p class="lb-benchmark">Scoring uses a win rate of ${pct(row.rankWR)}${row.games < DUO_TARGET_GAMES ? ` (filled to ${DUO_TARGET_GAMES} games at 50%)` : ""}.</p>`;
-  if (!games) return intro + '<p class="lb-benchmark">No shared five-stack scoreboards. Performance receives a neutral 17.5 of 35 points.</p>';
+  if (!games) return intro + '<p class="lb-benchmark">No shared five-stack scoreboards. Performance receives half credit.</p>';
   return intro + `<p class="lb-benchmark">Performance from ${games} shared five-stack ${games === 1 ? "game" : "games"}. Both players count equally.</p>
     ${players.map((p,i) => `<div class="duo-stats">
       <strong>${esc([row.left,row.right][i].split("#")[0])} · ${ROLE_LABEL[row.roles[i]]}</strong>
@@ -4346,14 +4353,14 @@ function renderDuosPane() {
     <span class="hint">Ranked Flex · Select a rating for the breakdown.${D.history?.complete === false ? " Match history is incomplete." : ""}</span>
   </div>
   <details class="lb-method"><summary>How duos are ranked</summary>
-    <p>The scoreboard rating uses 60 points for wins, 35 for performance and 5 for experience. The table shows actual wins and losses. For scoring, each game short of ${DUO_TARGET_GAMES} counts as half a win. Role swaps count separately.</p>
-    ${hasTimelines ? `<p>Boards with timeline data use 40 points for wins, 15 for performance and 5 for experience. At 15 minutes, the duo’s combined gold lead over its opposing roles earns up to 15 points and its XP lead earns up to 5.</p>
-    <p>Joint kill participation (10 points) tracks the share of team kills both partners helped secure. Objective participation (10 points) tracks the share of team dragons, grubs, Heralds and Barons where either partner earned a kill or assist.</p>
+    <p>The scoreboard rating weights win rate at 63.2% and performance at 36.8%. The table shows actual wins and losses. For scoring, each game short of ${DUO_TARGET_GAMES} counts as half a win. Role swaps count separately.</p>
+    ${hasTimelines ? `<p>Boards with timeline data weight win rate at 42.1% and performance at 15.8%. At 15 minutes, the duo’s combined gold lead over its opposing roles counts for 15.8% and its XP lead for 5.3%.</p>
+    <p>Joint kill participation (10.5%) tracks the share of team kills both partners helped secure. Objective participation (10.5%) tracks the share of team dragons, grubs, Heralds and Barons where either partner earned a kill or assist.</p>
     <p>Each timeline stat is ranked against games in the same roles, with ten average games added. Missing stats receive half credit. Select a rating for averages and game counts.</p>` : ""}
     <p>We average both players’ scores in each shared five-stack game, then add ten average games to temper small samples. Both teams provide benchmarks by role and champion. Games under five minutes are excluded.</p>
     <p>KDA is kills plus assists divided by deaths, with a minimum denominator of one. KP is the share of team kills a player helped secure.</p>
     <p>Bot and mid use 30% KDA, 30% CS/min and 40% damage/min. Jungle uses 25% KDA, 20% CS/min, 20% damage/min and 35% kill participation. Support uses 35% KDA, 15% damage/min and 50% kill participation. A team with zero kills skips kill participation.</p>
-    <p>Experience earns up to 5 points for games together, with full credit at 50 games or the most on this board, whichever is higher. Equal ratings share a rank.</p>
+    <p>Equal ratings share a rank.</p>
   </details>
   <div class="pf-switch duo-switch" role="group" aria-label="Duo roles">
     ${[["BOTTOM","Bot / Support"],["MIDDLE","Mid / Jungle"]].map(([lane,label]) =>

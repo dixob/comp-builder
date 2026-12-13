@@ -318,6 +318,7 @@ test('Duos renders both standings, escapes names and handles missing records', (
   assert.match(html, /75\.0%/);
   assert.match(html, /data-duo-rating="0"/);
   assert.match(html, /<th>Rating<\/th>/);
+  assert.doesNotMatch(html, /experience/i);
   assert.match(html, /Mid \/ Jungle[\s\S]*No duos/);
 });
 
@@ -339,25 +340,35 @@ test('equal duo records are separated by joint performance and expose earned poi
   ]);
   const rows = run(ctx, 'duoRows(pairs, "BOTTOM", "UTILITY", 5, stats)');
   assert.deepEqual(Array.from(rows, r => r.left), ['B','C','A']);
-  assert.deepEqual(Array.from(rows, r => r.points[1]), [21.875,17.5,13.125]);
+  assert.deepEqual(Array.from(rows,r=>r.rating), [60.9,56.3,51.7]);
   for (const r of rows) {
-    assert.equal(r.points[0],36);
-    assert.equal(r.points[2],3.5);
-    assert.equal(r.rating,Number((36+r.points[1]+3.5).toFixed(1)));
+    assert.equal(r.points.length,2);
+    assert.ok(Math.abs(r.points[0]-36/0.95)<1e-10);
   }
 });
 
-test('timeline boards award the seven weights, using neutral credit only for absent metrics', () => {
+test('playing more games earns no duo points in either model', () => {
+  const {ctx}=context();
+  ctx.pairs=[['A',20],['B',100]].map(([a,games])=>({a,b:'J',roles:{'MIDDLE|JUNGLE':{games,wins:games/2}}}));
+  for (const timeline of [undefined,{gold:{score:0.5}}]) {
+    ctx.stats=new Map([['["MIDDLE","A","J"]',{games:20,scoreSum:1000,timeline}]]);
+    const rows=run(ctx,'duoRows(pairs,"MIDDLE","JUNGLE",5,stats)');
+    assert.deepEqual(Array.from(rows,r=>[r.left,r.rank,r.rating]),[['A',1,50],['B',1,50]]);
+    assert.ok(rows.every(r=>r.measures.every(([label])=>label!=='Experience')));
+  }
+});
+
+test('timeline boards award six weights, using neutral credit only for absent metrics', () => {
   const {ctx}=context();
   ctx.pairs=['A','B'].map(a=>({a,b:'J',roles:{'MIDDLE|JUNGLE':{games:50,wins:30}}}));
   ctx.stats=new Map([['["MIDDLE","A","J"]',{games:10,scoreSum:500,timeline:{
     gold:{score:0.8},xp:{score:0},joint:{score:0.7},objectives:{score:0.9}
   }}]]);
   const rows=run(ctx,'duoRows(pairs,"MIDDLE","JUNGLE",5,stats)');
-  assert.deepEqual(Array.from(rows[0].points),[24,7.5,5,12,0,7,9]);
-  assert.equal(rows[0].rating,64.5);
-  assert.deepEqual(Array.from(rows[1].points),[24,7.5,5,7.5,2.5,5,5]);
-  assert.equal(rows[1].rating,56.5);
+  assert.deepEqual(Array.from(rows[0].points,p=>+(p*0.95).toFixed(2)),[24,7.5,12,0,7,9]);
+  assert.equal(rows[0].rating,62.6);
+  assert.deepEqual(Array.from(rows[1].points,p=>+(p*0.95).toFixed(2)),[24,7.5,7.5,2.5,5,5]);
+  assert.equal(rows[1].rating,54.2);
 });
 
 test('timeline rankings separate role groups and exclude missing values from sample sizes',()=>{
