@@ -1,3 +1,4 @@
+import {duoPerformance} from '../static/duo-performance.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -31,10 +32,10 @@ function context(storage = {}) {
       setItem: (key, value) => values.set(key, String(value)),
       removeItem: key => values.delete(key),
     },
-    players: structuredClone(players), meta: structuredClone(meta),
+    duoPerformance, players: structuredClone(players), meta: structuredClone(meta),
   });
   run(ctx, source);
-  run(ctx, `D=players; META=meta; setHaunt=()=>{};
+  run(ctx, `D=players; META=meta; setHaunt=()=>{}; scoreDuos=duoPerformance;
     masteryIdx=Object.fromEntries(D.players.map(p=>[p.riotId,
       Object.fromEntries(p.mastery.map(m=>[m.championId,m.points]))]));
     for(const p of D.players) included[p.riotId]=true;`);
@@ -315,7 +316,8 @@ test('Duos renders both standings, escapes names and handles missing records', (
   assert.match(html, /&lt;Bot&gt;/);
   assert.match(html, /9–3/);
   assert.match(html, /75\.0%/);
-  assert.match(html, /<strong>70\.0%<\/strong>/);
+  assert.match(html, /data-duo-rating="0"/);
+  assert.match(html, /<th>Rating<\/th>/);
   assert.match(html, /Mid \/ Jungle[\s\S]*No duos/);
 });
 
@@ -325,5 +327,22 @@ test('Duos fills only the games missing from 15 at 50% without changing real rec
     ctx.pairs = [{a:'A', b:'B', roles:{'MIDDLE|JUNGLE':{games,wins}}}];
     const [row] = run(ctx, 'duoRows(pairs, "MIDDLE", "JUNGLE", 5)');
     assert.deepEqual([row.games,row.wins,row.rankWR], [games,wins,expected]);
+  }
+});
+
+test('equal duo records are separated by joint performance and expose earned points', () => {
+  const {ctx} = context();
+  ctx.pairs = ['A','B','C'].map(a => ({a, b:'Support', roles:{'BOTTOM|UTILITY':{games:20,wins:12}}}));
+  ctx.stats = new Map([
+    ['["BOTTOM","A","Support"]', {games:10,scoreSum:250}],
+    ['["BOTTOM","B","Support"]', {games:10,scoreSum:750}],
+  ]);
+  const rows = run(ctx, 'duoRows(pairs, "BOTTOM", "UTILITY", 5, stats)');
+  assert.deepEqual(Array.from(rows, r => r.left), ['B','C','A']);
+  assert.deepEqual(Array.from(rows, r => r.points[1]), [21.875,17.5,13.125]);
+  for (const r of rows) {
+    assert.equal(r.points[0],36);
+    assert.equal(r.points[2],3.5);
+    assert.equal(r.rating,Number((36+r.points[1]+3.5).toFixed(1)));
   }
 });
