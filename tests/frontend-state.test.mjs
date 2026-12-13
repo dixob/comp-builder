@@ -347,13 +347,13 @@ test('equal duo records are separated by joint performance and expose earned poi
   }
 });
 
-test('playing more games earns no duo points in either model', () => {
+test('more games break rating ties without adding points in either duo model', () => {
   const {ctx}=context();
-  ctx.pairs=[['A',20],['B',100]].map(([a,games])=>({a,b:'J',roles:{'MIDDLE|JUNGLE':{games,wins:games/2}}}));
+  ctx.pairs=[['A',20],['B',100],['C',100]].map(([a,games])=>({a,b:'J',roles:{'MIDDLE|JUNGLE':{games,wins:games/2}}}));
   for (const timeline of [undefined,{gold:{score:0.5}}]) {
     ctx.stats=new Map([['["MIDDLE","A","J"]',{games:20,scoreSum:1000,timeline}]]);
     const rows=run(ctx,'duoRows(pairs,"MIDDLE","JUNGLE",5,stats)');
-    assert.deepEqual(Array.from(rows,r=>[r.left,r.rank,r.rating]),[['A',1,50],['B',1,50]]);
+    assert.deepEqual(Array.from(rows,r=>[r.left,r.rank,r.rating]),[['B',1,50],['C',1,50],['A',3,50]]);
     assert.ok(rows.every(r=>r.measures.every(([label])=>label!=='Experience')));
   }
 });
@@ -382,4 +382,17 @@ test('timeline rankings separate role groups and exclude missing values from sam
   assert.equal(pair.timeline.joint.score,0.5);
   assert.equal(pair.timeline.objectives,undefined);
   assert.equal([...data.values()].filter(p=>p.timeline).length,1);
+});
+
+test('duo tiebreaker uses the displayed rating and never outranks a higher score', () => {
+  const {ctx}=context();
+  ctx.pairs=[['A',20],['B',30],['C',15]].map(([a,games])=>({a,b:'Support',roles:{
+    'BOTTOM|UTILITY':{games,wins:games*0.6}
+  }}));
+  ctx.stats=new Map([
+    ['["BOTTOM","A","Support"]',{games:10,scoreSum:501}],
+    ['["BOTTOM","C","Support"]',{games:10,scoreSum:510}],
+  ]);
+  const rows=run(ctx,'duoRows(pairs,"BOTTOM","UTILITY",5,stats)');
+  assert.deepEqual(Array.from(rows,r=>[r.left,r.rank,r.rating]),[['C',1,56.5],['B',2,56.3],['A',3,56.3]]);
 });

@@ -206,7 +206,11 @@ Performance uses shared five-stack scoreboards. Both partners count equally.
 The individual Leaderboard and Duos reuse the same role and champion percentile
 calculations in `static/role-performance.mjs`. For a metric with n observations
 on that champion and role, the champion percentile gets weight n/(n+30).
-The remaining weight goes to the role percentile. The duo average includes
+The remaining weight goes to the role percentile. Duos swap the individual
+Leaderboard’s KDA and damage/min weights. They use 40% KDA and 30% damage/min
+for bot and mid, 20% and 25% for jungle, and 15% and 35% for support.
+More games together break ties in displayed ratings. Equal game counts
+and ratings share a rank. The duo average includes
 ten neutral games worth 50 points each.
 
 The weights are normalized to 100 points. Without timelines the relative

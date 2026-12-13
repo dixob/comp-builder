@@ -74,7 +74,7 @@ test('both CS counts must be present to grade a participant or use them in the b
   assert.equal(buildLeaderboard([zero],roster).find(r => r.rid === owner.riotId).cs,0);
 });
 
-test('duo scores reproduce individual grades only for teammates on the same scoreboard', async () => {
+test('duo scores use swapped KDA and damage weights for teammates on the same scoreboard', async () => {
   const {duoPerformance} = await import('../static/duo-performance.mjs');
   const grades = buildLeaderboard([match], roster);
   const game = {q:440, secs:match.info.gameDuration, us:[], them:[]};
@@ -90,7 +90,16 @@ test('duo scores reproduce individual grades only for teammates on the same scor
     const a=grades.find(g=>g.role===first), b=grades.find(g=>g.role===second);
     const pair=pairs.get(JSON.stringify([first,a.rid,b.rid]));
     assert.equal(pair.games,1);
-    assert.equal(pair.scoreSum,(a.scoreSum+b.scoreSum)/2);
+    const expected = [a,b].map(grade => {
+      const us = game.us.find(p => p.role===grade.role);
+      const them = game.them.find(p => p.role===grade.role);
+      const kda = p => (p.k+p.a)/Math.max(1,p.d);
+      const kdaChange = {BOTTOM:10,MIDDLE:10,UTILITY:-20,JUNGLE:-5}[grade.role];
+      const scale = us.champ===them.champ ? 25 : 25*30/31;
+      return grade.scoreSum + kdaChange/100*scale*(Math.sign(kda(us)-kda(them))-Math.sign(us.dmg-them.dmg));
+    });
+    pair.players.forEach((p,i)=>assert.ok(Math.abs(p.score-expected[i])<1e-9));
+    assert.ok(Math.abs(pair.scoreSum-(expected[0]+expected[1])/2)<1e-9);
     assert.deepEqual(pair.players.map(p=>p.kpSum),[a.kpSum,b.kpSum]);
     assert.equal(pairs.has(JSON.stringify([first,b.rid,a.rid])),false);
   }
@@ -112,4 +121,15 @@ test('a short timeline cannot fabricate 15-minute leads or participation without
   const summary=summarizeTimeline(match,data,owners);
   assert.deepEqual(summary.BOTTOM,{gold:null,xp:null,joint:null,objectives:null});
   assert.equal(summarizeTimeline(match,{...data,metadata:{matchId:'wrong'}},owners),null);
+});
+
+test('stronger KDA and lower damage isolate the weight swap in each duo role',async ()=>{
+  const {duoPerformance}=await import('../static/duo-performance.mjs');
+  const side = us => ['TOP','BOTTOM','UTILITY','MIDDLE','JUNGLE'].map((role,i)=>({
+    role, rid:us?role:undefined, champ:i+1, k:1, a:1, d:us?1:2, cs:100, dmg:us?1000:2000
+  }));
+  const pairs=duoPerformance([{q:440,secs:1200,us:side(true),them:side(false)}]);
+  // KDA is at the 75th percentile, damage at the 25th, CS and KP tied at 50.
+  assert.deepEqual(pairs.get('["BOTTOM","BOTTOM","UTILITY"]').players.map(p=>p.score),[52.5,45]);
+  assert.deepEqual(pairs.get('["MIDDLE","MIDDLE","JUNGLE"]').players.map(p=>p.score),[52.5,48.75]);
 });
