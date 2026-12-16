@@ -61,7 +61,7 @@ const metrics = [
 const record = [["games", "Games", count], ["wins", "W", count, "Wins"],
   ["losses", "L", count, "Losses"], ["wr", "Win %", percent]];
 const historyKeys = [["ts", "Date"], ["secs", "Duration"], ["kills", "Total kills"], ["gap", "Gold gap"]];
-const arrows = dir => dir === 1 ? "↑" : dir === -1 ? "↓" : "↕";
+const sortMark = dir => dir === 1 ? " ▲" : dir === -1 ? " ▼" : "";
 const when = new Intl.DateTimeFormat("en-US", {timeZone: "America/New_York",
   month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
 const clock = secs => Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
@@ -102,9 +102,9 @@ export async function mountInHouse(pane, {champIcon, champName, esc}) {
       ...detail ? [["side", "Side"]] : record, ...metrics];
     const head = cols.map(([key, label, , title]) => {
       const dir = sort.key === key ? sort.dir : 0;
-      return `<th scope="col"${dir ? ` aria-sort="${dir === 1 ? "ascending" : "descending"}"` : ""}>
-        <button type="button" data-sort-key="${key}" data-scope="${scope}" title="${title || label}">
-          ${label} <span aria-hidden="true">${arrows(dir)}</span></button></th>`;
+      return `<th scope="col" class="sortable${dir ? " sorted" : ""}" aria-sort="${dir ? (dir === 1 ? "ascending" : "descending") : "none"}">
+        <button type="button" class="table-action" data-sort-key="${key}" data-scope="${scope}" title="${title || label}"
+          aria-label="Sort by ${title || label}">${label}${sortMark(dir)}</button></th>`;
     }).join("");
     const maxDmg = Math.max(1, ...rows.map(p => p.dmg));
     const body = sorted(rows, sort).map(p => `<tr>${cols.map(([key, , format]) => {
@@ -142,7 +142,7 @@ export async function mountInHouse(pane, {champIcon, champName, esc}) {
   }
   const history = () => `<div class="ih-tools"><span>Sort by</span>${historyKeys.map(([key,label]) => {
     const dir = state.history.key === key ? state.history.dir : 0;
-    return `<button data-sort-key="${key}" data-scope="history" aria-pressed="${!!dir}">${label} ${arrows(dir)}</button>`;
+    return `<button data-sort-key="${key}" data-scope="history" aria-pressed="${!!dir}">${label}${sortMark(dir)}</button>`;
   }).join("")}</div>${sorted(games, state.history).map(match).join("")}`;
   const stats = () => `<div class="ih-tools"><span>Group by</span>
     <button data-group="rid" aria-pressed="${state.group === "rid"}">Player</button>

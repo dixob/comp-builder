@@ -9,7 +9,7 @@
 }
 .ih .ih-tools button { padding: 8px; border-radius: 8px; }
 .ih .ih-tools button:hover, .ih th button:hover { color: var(--text-primary); background: var(--hover-layer); }
-.ih .ih-tools button[aria-pressed=true], .ih th[aria-sort] { color: var(--accent); }
+.ih .ih-tools button[aria-pressed=true], .ih th.sorted { color: var(--accent); }
 .ih .ih-game { margin: 0 0 8px; }
 .ih .ih-match {
   display: grid; width: 100%; gap: 12px; align-items: center; padding: 16px;
