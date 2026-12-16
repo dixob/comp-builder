@@ -1,0 +1,82 @@
+[
+  {
+    "id": "NA1_5699600108",
+    "ts": 1797390807787,
+    "secs": 1755,
+    "blueWin": true,
+    "blue": [
+      {"rid": "BigBellyBobby#NA1", "champ": 516, "k": 0, "d": 0, "a": 8, "minions": 214, "neutral": 0, "dmg": 23876, "gold": 9893},
+      {"rid": "Lego1900#NA1", "champ": 245, "k": 17, "d": 0, "a": 4, "minions": 45, "neutral": 205, "dmg": 27679, "gold": 17956},
+      {"rid": "Bimbobap#NA1", "champ": 127, "k": 5, "d": 6, "a": 13, "minions": 175, "neutral": 7, "dmg": 28490, "gold": 12204},
+      {"rid": "WholesomeRob#yes", "champ": 21, "k": 4, "d": 3, "a": 8, "minions": 202, "neutral": 12, "dmg": 23582, "gold": 13048},
+      {"rid": "gimly#NAI", "champ": 143, "k": 3, "d": 4, "a": 13, "minions": 32, "neutral": 0, "dmg": 21673, "gold": 9656}
+    ],
+    "red": [
+      {"rid": "Stoic Stoat#NA1", "champ": 14, "k": 1, "d": 3, "a": 1, "minions": 177, "neutral": 0, "dmg": 13577, "gold": 8016},
+      {"rid": "fallenbanditfan#luv", "champ": 107, "k": 6, "d": 8, "a": 3, "minions": 27, "neutral": 152, "dmg": 12430, "gold": 10779},
+      {"rid": "Pickle Jefff#NA1", "champ": 103, "k": 2, "d": 9, "a": 3, "minions": 200, "neutral": 0, "dmg": 17102, "gold": 9327},
+      {"rid": "SmashBrother#NA1", "champ": 222, "k": 3, "d": 4, "a": 2, "minions": 243, "neutral": 0, "dmg": 11121, "gold": 11503},
+      {"rid": "Jasou9#NA1", "champ": 9, "k": 1, "d": 5, "a": 7, "minions": 23, "neutral": 0, "dmg": 6798, "gold": 7407}
+    ]
+  },
+  {
+    "id": "NA1_5699566339",
+    "ts": 1797388232430,
+    "secs": 1509,
+    "blueWin": true,
+    "blue": [
+      {"rid": "BigBellyBobby#NA1", "champ": 31, "k": 8, "d": 0, "a": 7, "minions": 178, "neutral": 20, "dmg": 19040, "gold": 13320},
+      {"rid": "Bimbobap#NA1", "champ": 254, "k": 4, "d": 1, "a": 13, "minions": 10, "neutral": 146, "dmg": 13954, "gold": 10315},
+      {"rid": "WholesomeRob#yes", "champ": 3, "k": 1, "d": 1, "a": 14, "minions": 163, "neutral": 0, "dmg": 16456, "gold": 8721},
+      {"rid": "Lego1900#NA1", "champ": 145, "k": 10, "d": 1, "a": 6, "minions": 217, "neutral": 4, "dmg": 23897, "gold": 14481},
+      {"rid": "gimly#NAI", "champ": 412, "k": 3, "d": 1, "a": 15, "minions": 27, "neutral": 0, "dmg": 7577, "gold": 8435}
+    ],
+    "red": [
+      {"rid": "Stoic Stoat#NA1", "champ": 904, "k": 1, "d": 5, "a": 0, "minions": 140, "neutral": 0, "dmg": 9275, "gold": 7218},
+      {"rid": "Pickle Jefff#NA1", "champ": 154, "k": 0, "d": 6, "a": 3, "minions": 25, "neutral": 128, "dmg": 6473, "gold": 7514},
+      {"rid": "SmashBrother#NA1", "champ": 245, "k": 1, "d": 4, "a": 2, "minions": 180, "neutral": 0, "dmg": 11493, "gold": 7792},
+      {"rid": "fallenbanditfan#luv", "champ": 55, "k": 2, "d": 8, "a": 1, "minions": 166, "neutral": 0, "dmg": 11177, "gold": 10207},
+      {"rid": "Jasou9#NA1", "champ": 117, "k": 0, "d": 3, "a": 4, "minions": 26, "neutral": 0, "dmg": 2314, "gold": 5722}
+    ]
+  },
+  {
+    "id": "NA1_5699527384",
+    "ts": 1797385666157,
+    "secs": 1751,
+    "blueWin": true,
+    "blue": [
+      {"rid": "Stoic Stoat#NA1", "champ": 223, "k": 6, "d": 0, "a": 3, "minions": 183, "neutral": 0, "dmg": 15492, "gold": 10371},
+      {"rid": "Pickle Jefff#NA1", "champ": 14, "k": 6, "d": 2, "a": 11, "minions": 49, "neutral": 164, "dmg": 21507, "gold": 12964},
+      {"rid": "SmashBrother#NA1", "champ": 245, "k": 13, "d": 1, "a": 11, "minions": 160, "neutral": 0, "dmg": 28825, "gold": 12909},
+      {"rid": "fallenbanditfan#luv", "champ": 67, "k": 3, "d": 5, "a": 11, "minions": 179, "neutral": 4, "dmg": 17320, "gold": 11504},
+      {"rid": "Jasou9#NA1", "champ": 57, "k": 0, "d": 3, "a": 18, "minions": 36, "neutral": 4, "dmg": 8600, "gold": 8362}
+    ],
+    "red": [
+      {"rid": "BigBellyBobby#NA1", "champ": 516, "k": 2, "d": 4, "a": 3, "minions": 196, "neutral": 0, "dmg": 21524, "gold": 8761},
+      {"rid": "Bimbobap#NA1", "champ": 59, "k": 0, "d": 8, "a": 7, "minions": 9, "neutral": 161, "dmg": 6589, "gold": 9212},
+      {"rid": "WholesomeRob#yes", "champ": 101, "k": 6, "d": 3, "a": 3, "minions": 220, "neutral": 0, "dmg": 24285, "gold": 10903},
+      {"rid": "Lego1900#NA1", "champ": 429, "k": 3, "d": 7, "a": 3, "minions": 215, "neutral": 6, "dmg": 20130, "gold": 11538},
+      {"rid": "gimly#NAI", "champ": 89, "k": 0, "d": 6, "a": 9, "minions": 28, "neutral": 0, "dmg": 11896, "gold": 6812}
+    ]
+  },
+  {
+    "id": "NA1_5699497021",
+    "ts": 1797382665669,
+    "secs": 2139,
+    "blueWin": false,
+    "blue": [
+      {"rid": "Stoic Stoat#NA1", "champ": 516, "k": 2, "d": 6, "a": 3, "minions": 237, "neutral": 0, "dmg": 16073, "gold": 11378},
+      {"rid": "Pickle Jefff#NA1", "champ": 876, "k": 4, "d": 5, "a": 6, "minions": 45, "neutral": 187, "dmg": 21670, "gold": 14161},
+      {"rid": "SmashBrother#NA1", "champ": 157, "k": 1, "d": 2, "a": 3, "minions": 304, "neutral": 0, "dmg": 11090, "gold": 12979},
+      {"rid": "fallenbanditfan#luv", "champ": 51, "k": 3, "d": 10, "a": 5, "minions": 246, "neutral": 4, "dmg": 14348, "gold": 13077},
+      {"rid": "Jasou9#NA1", "champ": 9, "k": 2, "d": 5, "a": 3, "minions": 32, "neutral": 0, "dmg": 5775, "gold": 8685}
+    ],
+    "red": [
+      {"rid": "BigBellyBobby#NA1", "champ": 82, "k": 11, "d": 2, "a": 2, "minions": 270, "neutral": 4, "dmg": 32820, "gold": 17169},
+      {"rid": "Bimbobap#NA1", "champ": 59, "k": 4, "d": 0, "a": 19, "minions": 46, "neutral": 205, "dmg": 18786, "gold": 15432},
+      {"rid": "WholesomeRob#yes", "champ": 101, "k": 5, "d": 1, "a": 13, "minions": 232, "neutral": 0, "dmg": 31335, "gold": 12633},
+      {"rid": "Lego1900#NA1", "champ": 145, "k": 5, "d": 5, "a": 9, "minions": 239, "neutral": 10, "dmg": 18695, "gold": 15962},
+      {"rid": "gimly#NAI", "champ": 526, "k": 3, "d": 4, "a": 14, "minions": 28, "neutral": 0, "dmg": 8070, "gold": 10323}
+    ]
+  }
+]
