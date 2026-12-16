@@ -446,3 +446,23 @@ test('a stalled background worker falls back to the same scorer without leaving 
   run(ctx,'setPage("duos")');
   assert.match(elements.get('#ranked').innerHTML,/duo-boards/);
 });
+
+test('ranked data refresh keeps the mounted In House scoreboard and still renders on boot', () => {
+  const {ctx} = context();
+  run(ctx, `
+    squadApplied=true;
+    prepareDuos=()=>{};
+    let renders=0, chips=0;
+    render=()=>{renders++};
+    renderChips=()=>{chips++};
+    page="inhouse";
+    document.querySelector=()=>null;
+    applyData(players,meta,null);
+    document.querySelector=selector=>selector==="#ranked .ih"?{}:null;
+    applyData(players,meta,null);
+  `);
+  assert.equal(run(ctx,'renders'),1);
+  assert.equal(run(ctx,'chips'),2);
+  run(ctx,'page="history"; applyData(players,meta,null)');
+  assert.equal(run(ctx,'renders'),2);
+});

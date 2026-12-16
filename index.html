@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Comp Builder</title>
 <link rel="icon" type="image/svg+xml" href="static/logo-chibi.svg">
-<link rel="stylesheet" href="static/inhouse.css">
+<link rel="stylesheet" href="static/inhouse.css?v=2">
 <link rel="stylesheet" href="static/scheduler.css?v=20261209-month-row">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2204,7 +2204,7 @@ function render() {
     else if (page === "inhouse") {
       const pane = $("#ranked");
       pane.innerHTML = '<p class="hint" role="status">Loading in-house matches…</p>';
-      import("./static/inhouse.mjs").then(m => m.mountInHouse(pane, {champIcon, champName, esc}))
+      import("./static/inhouse.mjs?v=2").then(m => m.mountInHouse(pane, {champIcon, champName, esc}))
         .catch(() => {
           pane.innerHTML = '<p role="alert">Could not load In House. <button class="btn">Retry</button></p>';
           pane.querySelector("button").onclick = render;
@@ -5091,7 +5091,9 @@ function applyData(players, meta, profiles) {
     playerPairIdx[[pp.a, pp.b].sort().join("|")] = pp;
   prepareDuos(D.stacks || []);
   renderChips();
-  render();
+  // Ranked refreshes do not change the custom dataset. Keep the mounted
+  // scoreboard, including keyboard focus and horizontal scroll, in place.
+  if (page !== "inhouse" || !$("#ranked .ih")) render();
 }
 
 function renderChips() {
