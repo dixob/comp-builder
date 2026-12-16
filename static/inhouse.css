@@ -1,0 +1,73 @@
+.ih .ih-top, .ih .ih-tools, .ih .ih-sides, .ih .ih-values, .ih .ih-person {
+  display: flex; align-items: center; gap: var(--sp-2);
+}
+.ih .ih-top, .ih .ih-sides, .ih .ih-values { justify-content: space-between; }
+.ih .ih-top, .ih .ih-tools { flex-wrap: wrap; }
+.ih .ih-tools { margin: 12px 0; color: var(--text-secondary); font-size: 12px; }
+.ih .ih-tools button, .ih th button, .ih .ih-match {
+  background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+}
+.ih .ih-tools button { padding: 8px; border-radius: 8px; }
+.ih .ih-tools button:hover, .ih th button:hover { color: var(--text-primary); background: var(--hover-layer); }
+.ih .ih-tools button[aria-pressed=true], .ih th[aria-sort] { color: var(--accent); }
+.ih .ih-game { margin: 0 0 8px; }
+.ih .ih-match {
+  display: grid; width: 100%; gap: 12px; align-items: center; padding: 16px;
+  grid-template-columns: minmax(200px,1fr) auto minmax(240px,1fr) auto minmax(24px,1fr);
+  background: var(--layer-2); border-radius: var(--radius); font-size: 14px;
+}
+.ih .ih-match:hover, .ih .ih-match[aria-expanded=true] { background: var(--layer-3); }
+.ih .ih-time { text-align: left; }
+.ih small { display: block; color: var(--text-secondary); font-size: 12px; line-height: 16px; }
+.ih .ih-lineup { display: flex; gap: 4px; }
+.ih img { width: 32px; height: 32px; object-fit: cover; border-radius: 6px; font-size: 0; }
+.ih .ih-score { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; color: var(--text-secondary); }
+.ih .ih-score b { font-size: 20px; line-height: 26px; color: var(--text-primary); }
+.ih .ih-win { color: var(--positive); font-weight: 600; }
+.ih .ih-loss { color: var(--negative); }
+.ih .ih-arrow { justify-self: end; font-size: 20px; }
+.ih .ih-match[aria-expanded=true] .ih-arrow { transform: rotate(180deg); }
+.ih .ih-sides { padding: 16px 8px 8px; color: var(--accent); }
+.ih .ih-sides b:last-child { color: var(--enemy); }
+.ih .ih-compare { display: grid; grid-template-columns: repeat(4,1fr); gap: 24px; padding: 0 8px 12px; }
+.ih .ih-values { color: var(--text-secondary); font-size: 12px; }
+.ih .ih-values b { color: var(--text-primary); }
+.ih .ih-bar { height: 4px; margin-top: 4px; border-radius: 4px; overflow: hidden; background: var(--layer-3); }
+.ih .ih-compare .ih-bar { background: var(--enemy); }
+.ih .ih-bar i { display: block; height: 100%; background: var(--accent); }
+.ih .ih-scroll { overflow-x: auto; margin-bottom: 16px; scrollbar-color: var(--outline) transparent; }
+.ih table { font-size: 12px; white-space: nowrap; }
+.ih th, .ih td { text-align: right; padding: 6px 8px; }
+.ih th { padding: 0; font-size: 12px; text-transform: none; letter-spacing: normal; color: var(--text-secondary); }
+.ih th button { min-height: 36px; padding: 4px 8px; }
+.ih th button:focus-visible { outline-offset: -2px; }
+.ih td:first-child, .ih th:first-child { position: sticky; z-index: 1; left: 0; text-align: left; }
+.ih th:first-child { background: var(--layer-1); }
+.ih td:first-child { border-radius: 8px 0 0 8px; }
+.ih tbody tr:hover td { background: var(--layer-3); }
+.ih td { height: 40px; }
+@media (max-width: 1080px) {
+  .ih .ih-match { grid-template-columns: 1fr auto 1fr; gap: 8px; padding: 12px; }
+  .ih .ih-time { grid-column: 1/3; }
+  .ih .ih-time small { display: inline; margin-left: 8px; }
+  .ih .ih-arrow { grid-area: 1/3; }
+  .ih .ih-score + .ih-lineup { justify-content: end; }
+  .ih .ih-compare { grid-template-columns: 1fr 1fr; gap: 12px 24px; }
+}
+@media (max-width: 680px) {
+  .ih .ih-match { grid-template-columns: 1fr 1fr; }
+  .ih .ih-time { grid-area: 1/1/2/3; font-size: 12px; padding-right: 16px; }
+  .ih .ih-time small { display: block; margin-left: 0; }
+  .ih .ih-arrow { grid-area: 1/2; }
+  .ih .ih-score { grid-area: 2/1/3/3; }
+  .ih .ih-score span:first-child { text-align: left; }
+  .ih .ih-score span:last-child { text-align: right; }
+  .ih .ih-lineup { gap: 2px; }
+  .ih .ih-lineup img { width: min(6.6vw,32px); height: min(6.6vw,32px); }
+  .ih .ih-compare { grid-template-columns: 1fr; gap: 8px; }
+  .ih .ih-tools { gap: 4px; }
+  .ih .ih-tools button { padding: 8px 4px; }
+  .ih .ih-tools > span { display: none; }
+  .ih table { font-size: 12px; }
+  .ih .ih-person b { display: block; max-width: 126px; font-size: 11px; }
+}

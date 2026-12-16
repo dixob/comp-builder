@@ -240,3 +240,25 @@ The test suite checks that the bundle matches both modules. The browser
 scores each new set of match scoreboards in a local background worker.
 It reuses the result across tabs and unchanged data refreshes. If the worker
 cannot start or stalls, the same inline scorer runs on the main thread.
+
+## In House
+
+Open [In House](https://dixob.github.io/comp-builder/?page=inhouse) for the
+published custom games. Match History uses Eastern time and shows Blue on
+the left and Red on the right. Expand any game to compare totals and sort
+all ten participants. Stats groups results by player or champion. Select
+a column again to reverse the order. On narrow screens, scroll the table
+horizontally to see every metric.
+
+KDA uses total kills and assists divided by deaths. Zero deaths displays
+Perfect. Kill participation and damage and gold shares use the combined
+team totals across the selected player's or champion's games. Per-minute
+rates use total game time. CS includes lane and neutral minions.
+
+The public scoreboards in `data/inhouse.json` are a separate, manually
+curated dataset. Refresh only updates ranked data. Publish additional games
+only with each participant's specific opt-in to share League of Legends
+custom history. Keep raw client reports private. Each entry records a unique
+platform and game ID, start time in milliseconds, duration in seconds, Blue's
+result, and the two five-player scoreboards. Run `node --test tests/inhouse.test.mjs`
+to check the dataset and calculations.

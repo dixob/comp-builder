@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Comp Builder</title>
 <link rel="icon" type="image/svg+xml" href="static/logo-chibi.svg">
+<link rel="stylesheet" href="static/inhouse.css">
 <link rel="stylesheet" href="static/scheduler.css?v=20261209-month-row">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -452,7 +453,7 @@
      is open. Five pages outgrow a phone's width, so the strip caps at the
      viewport and scrolls sideways (scrollbar hidden — the clipped pill at
      the edge is the affordance) instead of overflowing the page. */
-  .page-tabs { margin-bottom: var(--sp-4); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .page-tabs { position: relative; margin-bottom: var(--sp-4); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .page-tabs::-webkit-scrollbar { display: none; }
   .page-tabs button { font-size: 13px; padding: 7px 16px; white-space: nowrap; flex: none; }
 
@@ -2098,9 +2099,9 @@ const gamesControl = sfx => `<div class="mfloor">
 // tabs inside the comps card; as page-level features they get the full
 // width, survive role locks, and stop crowding the comps tab strip.
 const PAGE_TITLE = { profiles: "Player profiles", history: "Match history",
-  board: "Leaderboard", duos: "Duos", bans: "Wall of Shame", org: "Org Chart" };
+  inhouse: "In House", board: "Leaderboard", duos: "Duos", bans: "Wall of Shame", org: "Org Chart" };
 const requestedPage = typeof location !== "undefined" && new URLSearchParams(location.search).get("page");
-let page = ["schedule", "org", "duos"].includes(requestedPage) ? requestedPage : "builder";
+let page = ["schedule", "org", "duos", "inhouse"].includes(requestedPage) ? requestedPage : "builder";
 let schedulerModule, schedulerLoad;
 
 const pageNav = () => `<nav class="tabs page-tabs">
@@ -2108,6 +2109,7 @@ const pageNav = () => `<nav class="tabs page-tabs">
     <button data-page="builder" class="${page === "builder" ? "active" : ""}">Builder</button>
     <button data-page="profiles" class="${page === "profiles" ? "active" : ""}" title="Pseudo op.gg: per-player profiles — ranks, roles, champion stats, duos, recent games">Profiles</button>
     <button data-page="history" class="${page === "history" ? "active" : ""}" title="Every game where one whole team was our five registered accounts — the group's shared match history, with full scoreboards">Match history</button>
+    <button data-page="inhouse" class="${page === "inhouse" ? "active" : ""}">In House</button>
     <button data-page="board" class="${page === "board" ? "active" : ""}" title="The squad ranked by any metric — win rate, KDA, damage, kill participation, and more">Leaderboard</button>
     <button data-page="duos" class="${page === "duos" ? "active" : ""}">Duos</button>
     <button data-page="bans" class="${page === "bans" ? "active" : ""}">Ban List</button>
@@ -2199,6 +2201,15 @@ function render() {
       </div>`;
     wirePageNav();
     if (page === "profiles") renderProfilePane();
+    else if (page === "inhouse") {
+      const pane = $("#ranked");
+      pane.innerHTML = '<p class="hint" role="status">Loading in-house matches…</p>';
+      import("./static/inhouse.mjs").then(m => m.mountInHouse(pane, {champIcon, champName, esc}))
+        .catch(() => {
+          pane.innerHTML = '<p role="alert">Could not load In House. <button class="btn">Retry</button></p>';
+          pane.querySelector("button").onclick = render;
+        });
+    }
     else if (page === "board") renderBoardPane();
     else if (page === "duos") renderDuosPane();
     else if (page === "bans") renderBanPane();
