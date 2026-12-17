@@ -2,1251 +2,73 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Comp Builder</title>
 <link rel="icon" type="image/svg+xml" href="static/logo-chibi.svg">
-<link rel="stylesheet" href="static/inhouse.css?v=2">
-<link rel="stylesheet" href="static/scheduler.css?v=20261209-month-row">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  /* Token system — see STYLE_GUIDE.md. All color lives in these tokens;
-     dark is the design-lead theme, light is a pure token swap. */
-  :root {
-    color-scheme: dark;
-    --surface: #14161c;
-    --layer-1: #1c1f27;
-    --layer-2: #252932;
-    --layer-3: #2f3440;
-    --text-primary: #e6e9ef;
-    --text-secondary: #a8b0bf;
-    --text-muted: #8a93a5;
-    --accent: #5aa2ff;
-    --on-accent: #0c1524;
-    --enemy: #ff8a5c;
-    --positive: #57c78a;
-    --negative: #ff6b6b;
-    --warning: #eac54f;
-    --outline: #6c7483;
-    --outline-variant: #343a46;
-    --focus: #7cc4ff;
-    --accent-dim: rgba(90, 162, 255, 0.16);
-    --positive-dim: rgba(87, 199, 138, 0.12);
-    --negative-dim: rgba(255, 107, 107, 0.12);
-    --enemy-dim: rgba(255, 138, 92, 0.14);
-    --warning-dim: rgba(234, 197, 79, 0.12);
-    --hover-layer: rgba(230, 233, 239, 0.08);
-    --elev-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-    --elev-md: 0 4px 6px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.4);
-    --elev-lg: 0 12px 24px rgba(0, 0, 0, 0.4);
-    --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
-    --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
-    --radius: 12px;
-    --ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
-    --ease-entrance: cubic-bezier(0, 0, 0.38, 0.9);
-  }
-  :root[data-theme="light"] {
-    color-scheme: light;
-    --surface: #f6f7f9;
-    --layer-1: #ffffff;
-    --layer-2: #eef0f4;
-    --layer-3: #ffffff;
-    --text-primary: #30343c;
-    --text-secondary: #5b6270;
-    --text-muted: #656d7c;
-    --accent: #2d69cb;
-    --on-accent: #ffffff;
-    --enemy: #b05029;
-    --positive: #1d7a4a;
-    --negative: #c5393f;
-    --warning: #8a6d1c;
-    --outline: #828996;
-    --outline-variant: #d8dce3;
-    --focus: #2d69cb;
-    --accent-dim: rgba(45, 105, 203, 0.12);
-    --positive-dim: rgba(29, 122, 74, 0.14);
-    --negative-dim: rgba(197, 57, 63, 0.12);
-    --enemy-dim: rgba(176, 80, 41, 0.12);
-    --warning-dim: rgba(138, 109, 28, 0.12);
-    --hover-layer: rgba(48, 52, 60, 0.06);
-    --elev-sm: 0 1px 2px rgba(16, 24, 40, 0.12);
-    --elev-md: 0 4px 6px rgba(16, 24, 40, 0.1), 0 1px 3px rgba(16, 24, 40, 0.14);
-    --elev-lg: 0 12px 24px rgba(16, 24, 40, 0.16);
-  }
-  @media (prefers-color-scheme: light) {
-    :root:not([data-theme="dark"]) {
-      color-scheme: light;
-      --surface: #f6f7f9;
-      --layer-1: #ffffff;
-      --layer-2: #eef0f4;
-      --layer-3: #ffffff;
-      --text-primary: #30343c;
-      --text-secondary: #5b6270;
-      --text-muted: #656d7c;
-      --accent: #2d69cb;
-      --on-accent: #ffffff;
-      --enemy: #b05029;
-      --positive: #1d7a4a;
-      --negative: #c5393f;
-      --warning: #8a6d1c;
-      --outline: #828996;
-      --outline-variant: #d8dce3;
-      --focus: #2d69cb;
-      --accent-dim: rgba(45, 105, 203, 0.12);
-      --positive-dim: rgba(29, 122, 74, 0.14);
-      --negative-dim: rgba(197, 57, 63, 0.12);
-      --enemy-dim: rgba(176, 80, 41, 0.12);
-      --warning-dim: rgba(138, 109, 28, 0.12);
-      --hover-layer: rgba(48, 52, 60, 0.06);
-      --elev-sm: 0 1px 2px rgba(16, 24, 40, 0.12);
-      --elev-md: 0 4px 6px rgba(16, 24, 40, 0.1), 0 1px 3px rgba(16, 24, 40, 0.14);
-      --elev-lg: 0 12px 24px rgba(16, 24, 40, 0.16);
-    }
-  }
-
-  * { box-sizing: border-box; }
-  /* a horizontal drag near the screen edge must never become Chrome's
-     back/forward navigation gesture — sliders live near the edges */
-  html { scrollbar-gutter: stable; overscroll-behavior-x: none; }
-  body {
-    margin: 0;
-    font-family: "Inter", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-    background: var(--surface);
-    color: var(--text-primary);
-    font-size: 14px; line-height: 20px;
-    font-variant-numeric: tabular-nums;
-    min-height: 100vh;
-  }
-  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .shell { max-width: 1584px; margin: 0 auto; padding: var(--sp-5) var(--sp-4) var(--sp-7); }
-
-  /* ---- header ---- */
-  header { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-6); flex-wrap: wrap; }
-  .sigil {
-    width: 32px; height: 32px; flex: none;
-    display: grid; place-items: center;
-  }
-  /* the mascot carries its own palette and transparency — no accent box */
-  .sigil img { width: 32px; height: 32px; object-fit: contain; }
-  h1 { font-size: 20px; font-weight: 600; margin: 0; line-height: 26px; }
-  .tagline { font-size: 12px; line-height: 16px; color: var(--text-secondary); margin-top: 2px; }
-  .patchbar { margin-left: auto; display: flex; gap: var(--sp-2); flex-wrap: wrap; }
-  .chip {
-    font-size: 12px; line-height: 16px; color: var(--text-secondary);
-    background: var(--layer-1); border: 1px solid var(--outline-variant);
-    border-radius: 999px; padding: 4px 12px;
-    white-space: nowrap;
-  }
-  .chip b { color: var(--text-primary); font-weight: 600; }
-
-  /* ---- mascot chat ---- */
-  button.sigil { border: 0; background: none; padding: 0; cursor: pointer; }
-  .sigil img { transition: transform 120ms var(--ease-standard); }
-  .sigil:hover img { transform: scale(1.12); }
-  @keyframes mascot-bob {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-3px); }
-  }
-  .sigil.thinking img { animation: mascot-bob 0.9s ease-in-out infinite; }
-  .chat-dock {
-    position: fixed; right: 16px; bottom: 16px; z-index: 60;
-    width: 340px; max-height: min(480px, calc(100vh - 32px));
-    display: flex; flex-direction: column;
-    background: var(--layer-1); border: 1px solid var(--outline-variant);
-    border-radius: var(--radius); box-shadow: var(--elev-lg);
-  }
-  /* the explicit displays above would otherwise override [hidden] */
-  .chat-dock[hidden], .chat-fab[hidden] { display: none; }
-  .chat-fab {
-    position: fixed; right: 16px; bottom: 16px; z-index: 60;
-    width: 48px; height: 48px; border-radius: 50%;
-    display: grid; place-items: center; cursor: pointer;
-    background: var(--layer-1); border: 1px solid var(--outline-variant);
-    box-shadow: var(--elev-md);
-  }
-  .chat-fab img { width: 30px; height: 30px; transition: transform 120ms var(--ease-standard); }
-  .chat-fab:hover img { transform: scale(1.15); }
-  .chat-head {
-    display: flex; align-items: center; gap: var(--sp-2);
-    padding: var(--sp-3); border-bottom: 1px solid var(--outline-variant);
-  }
-  .chat-head img { width: 28px; height: 28px; }
-  .chat-head b { font-size: 14px; line-height: 18px; }
-  .chat-close {
-    margin-left: auto; border: 0; background: none; cursor: pointer;
-    color: var(--text-muted); font-size: 18px; line-height: 1;
-    padding: 2px 6px; border-radius: 6px;
-  }
-  .chat-close:hover { background: var(--hover-layer); color: var(--text-primary); }
-  .chat-log {
-    flex: 1; overflow-y: auto; min-height: 120px;
-    padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2);
-  }
-  .chat-msg { display: flex; gap: var(--sp-2); align-items: flex-end; }
-  .chat-msg .bubble {
-    padding: 6px 10px; border-radius: 10px; max-width: 85%;
-    font-size: 13px; line-height: 18px;
-    white-space: pre-wrap; overflow-wrap: break-word;
-  }
-  .chat-msg.bot img { width: 22px; height: 22px; flex: none; }
-  .chat-msg.bot .bubble { background: var(--layer-2); border-bottom-left-radius: 3px; }
-  .chat-msg.bot.streaming img { animation: mascot-bob 0.9s ease-in-out infinite; }
-  .chat-msg.user { justify-content: flex-end; }
-  .chat-msg.user .bubble { background: var(--accent-dim); border-bottom-right-radius: 3px; }
-  .chat-form {
-    display: flex; gap: var(--sp-2);
-    padding: var(--sp-3); border-top: 1px solid var(--outline-variant);
-  }
-  .chat-form input {
-    flex: 1; min-width: 0; font: inherit; font-size: 13px;
-    color: var(--text-primary); background: var(--layer-2);
-    border: 1px solid var(--outline-variant); border-radius: 8px; padding: 6px 10px;
-  }
-  @media (max-width: 600px) {
-    .chat-dock { left: 8px; right: 8px; bottom: 8px; width: auto; }
-  }
-
-  /* ---- layout ---- */
-  .layout { display: grid; grid-template-columns: 370px 1fr; gap: var(--sp-6); align-items: start; }
-  /* grid children default to min-width:auto and refuse to shrink below their
-     content, overflowing narrow viewports — let the columns actually shrink */
-  .layout > div { min-width: 0; }
-  @media (max-width: 940px) { .layout { grid-template-columns: 1fr; } }
-
-  .card {
-    background: var(--layer-1);
-    border-radius: var(--radius);
-    padding: var(--sp-4); margin-bottom: var(--sp-4);
-  }
-  h2 {
-    font-size: 16px; font-weight: 600; line-height: 22px;
-    color: var(--text-primary); margin: 0 0 var(--sp-4);
-    display: flex; align-items: center; gap: var(--sp-2);
-  }
-  .hint { color: var(--text-secondary); font-size: 12px; line-height: 16px; }
-
-  /* ---- players ---- */
-  .player {
-    display: flex; align-items: center; gap: var(--sp-3);
-    padding: var(--sp-2) var(--sp-2); border-radius: 8px; cursor: pointer;
-    transition: background 70ms var(--ease-standard);
-  }
-  .player:hover { background: var(--hover-layer); }
-  .player input {
-    accent-color: var(--accent); width: 16px; height: 16px; flex: none; cursor: pointer;
-  }
-  .avatar {
-    width: 32px; height: 32px; flex: none; border-radius: 8px;
-    object-fit: cover;
-  }
-  .player .who { flex: 1; min-width: 0; }
-  .player .name { display: block; font-size: 14px; font-weight: 600;
-                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .player .tag { display: block; font-size: 11px; line-height: 16px; color: var(--text-muted); }
-  .qsplit { flex: none; text-align: right; font-size: 11px; line-height: 16px; color: var(--text-secondary); white-space: nowrap; }
-  .qsplit .q { color: var(--text-muted); font-weight: 500; font-size: 11px; letter-spacing: 0.06em; }
-
-  /* ---- buttons ----
-     One primary per view: the visible "Optimize comp" is solid accent,
-     everything else is secondary (outline) or a toggle chip. */
-  .btn {
-    font: inherit; font-weight: 600; font-size: 14px;
-    color: var(--on-accent);
-    background: var(--accent);
-    border: none; border-radius: 8px;
-    padding: 0 var(--sp-4); height: 36px; cursor: pointer;
-    transition: filter 70ms var(--ease-standard), background 70ms var(--ease-standard),
-                color 70ms var(--ease-standard), border-color 70ms var(--ease-standard);
-  }
-  .btn:hover { filter: brightness(1.08); }
-  .btn:active { filter: brightness(0.95); }
-  .btn.full { width: 100%; margin-top: var(--sp-4); height: 44px; }
-  #optChamps {
-    color: var(--text-primary); background: none;
-    border: 1px solid var(--outline);
-  }
-  #optChamps:hover { background: var(--hover-layer); filter: none; }
-  #refreshBtn {
-    margin-left: auto;
-    color: var(--text-primary); background: none;
-    border: 1px solid var(--outline);
-  }
-  #refreshBtn:hover { background: var(--hover-layer); filter: none; }
-  #refreshBtn:disabled { opacity: 0.38; cursor: default; }
-  #refreshBtn .spin { display: inline-block; }
-  #refreshBtn.busy .spin { animation: rot 1s linear infinite; }
-  @keyframes rot { to { transform: rotate(360deg); } }
-  #flexToggle, #roleToggle, #draftToggle, #themeToggle { margin-left: 0; }
-  /* shared look for the header toggles and their board-head mirrors */
-  .toggle {
-    color: var(--text-secondary); background: none;
-    border: 1px solid var(--outline-variant); border-radius: 999px;
-    font-weight: 400;
-  }
-  .toggle:hover { background: var(--hover-layer); color: var(--text-primary); filter: none; }
-  .toggle.active {
-    color: var(--accent); font-weight: 600;
-    border-color: var(--accent);
-    background: var(--accent-dim);
-  }
-  /* inline so filter warnings never change a player row's height — the games
-     slider sits below the roster and would jump mid-drag otherwise */
-  .lowdata { font-size: 11px; line-height: 16px; color: var(--warning); }
-  .player .tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mfloor { margin-top: var(--sp-4); }
-  .mfloor label { display: flex; justify-content: space-between; font-size: 12px; line-height: 16px; color: var(--text-secondary); margin-bottom: 6px; }
-  .mfloor label b { color: var(--text-primary); font-weight: 600; }
-  .mfloor input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
-  /* two-thumb range: min and max inputs stacked on one track, thumbs styled
-     to match accent-color sliders; only the thumbs take pointer events */
-  .dualrange { position: relative; height: 24px; }
-  .dualrange input[type="range"] {
-    -webkit-appearance: none; appearance: none;
-    position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
-    background: none; pointer-events: none;
-  }
-  .dualrange input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none; appearance: none; pointer-events: auto;
-    width: 16px; height: 16px; border-radius: 50%;
-    background: var(--accent); cursor: pointer; border: 2px solid var(--layer-1);
-    box-shadow: var(--elev-sm);
-  }
-  .dualrange input[type="range"]::-moz-range-thumb {
-    pointer-events: auto; width: 14px; height: 14px; border-radius: 50%;
-    background: var(--accent); cursor: pointer; border: 2px solid var(--layer-1);
-  }
-  .drtrack, .drfill {
-    position: absolute; top: 50%; transform: translateY(-50%);
-    height: 4px; border-radius: 2px; pointer-events: none;
-  }
-  .drtrack { left: 0; right: 0; background: var(--outline); }
-  .drfill { background: var(--accent); }
-
-  /* ---- win-rate hero ---- */
-  .hero-row { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
-  .hero-num {
-    font-size: 28px; font-weight: 600; line-height: 34px;
-  }
-  .verdict {
-    font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase;
-    border-radius: 999px; padding: 4px 12px;
-    background: var(--layer-2); color: var(--text-secondary);
-  }
-  .verdict.good { background: var(--positive-dim); color: var(--positive); }
-  .verdict.bad  { background: var(--negative-dim);  color: var(--negative); }
-  .verdict.gold { background: var(--accent-dim); color: var(--accent); }
-  .meter {
-    position: relative; height: 4px; margin-top: var(--sp-4);
-    background: var(--layer-2); border-radius: 2px; overflow: hidden;
-  }
-  .meter .fill {
-    height: 100%; width: 0;
-    background: var(--accent);
-    border-radius: 2px;
-    transition: width 240ms var(--ease-entrance);
-  }
-  .meter .tick {
-    position: absolute; left: 50%; top: 0; bottom: 0; width: 1px;
-    background: var(--outline);
-  }
-  .breakdown { font-size: 14px; color: var(--text-secondary); line-height: 1.7; margin-top: var(--sp-3); }
-  .breakdown b { color: var(--text-primary); }
-  .pos { color: var(--positive); font-weight: 600; }
-  .neg { color: var(--negative); font-weight: 600; }
-  .breakdown .pos, .breakdown .neg { font-weight: 600; }
-  /* the number flashes toward the direction it moved, then settles back */
-  .hero-num.up { animation: heroUp 900ms; }
-  .hero-num.down { animation: heroDown 900ms; }
-  @keyframes heroUp { 0%, 55% { color: var(--positive); } 100% { color: var(--text-primary); } }
-  @keyframes heroDown { 0%, 55% { color: var(--negative); } 100% { color: var(--text-primary); } }
-  .hero-delta {
-    font-size: 12px; line-height: 16px; font-weight: 600;
-    border-radius: 999px; padding: 3px 10px; background: var(--layer-2);
-  }
-  .hero-delta.pos { color: var(--positive); background: var(--positive-dim); }
-  .hero-delta.neg { color: var(--negative); background: var(--negative-dim); }
-  .hero-delta .cause { font-weight: 400; color: var(--text-secondary); }
-  .wintrend { margin-top: var(--sp-3); }
-  .wintrend svg { display: block; width: 100%; height: 36px; }
-  .wt-line { fill: none; stroke: var(--accent); stroke-width: 1.5; }
-  .wt-guide { stroke: var(--outline-variant); stroke-width: 1; stroke-dasharray: 3 3; }
-  .wt-dot { fill: var(--accent); opacity: 0.65; }
-  .wt-dot.last { opacity: 1; }
-  .wt-cap { font-size: 11px; line-height: 16px; color: var(--text-muted); margin-top: 2px; }
-
-  /* ---- draft board ---- */
-  .board-head { display: flex; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-3); flex-wrap: wrap; }
-  .mirror-bar { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; margin-top: var(--sp-4); }
-  .mirror-bar .mfloor { margin-top: 0; flex: 1 1 130px; max-width: 240px; }
-  .mirror-bar .toggle + .mfloor { margin-left: auto; }  /* first slider after the toggles pushes the group right */
-  .roles { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-2); }
-  /* 136px keeps all five slots on one row on a base iPad — 1180pt landscape
-     (731px main column) and 820pt portrait (single column) both fit 5 tracks */
-  @media (max-width: 1200px) { .roles { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); } }
-  .slot {
-    background: var(--layer-1);
-    border-radius: var(--radius);
-    padding: var(--sp-3); text-align: center;
-  }
-  .slot.filled { box-shadow: inset 3px 0 0 var(--accent); }
-  /* a locked slot: the inset bar goes full-width so the board shows at a
-     glance which picks a re-optimize will leave alone */
-  .slot.locked { box-shadow: inset 0 0 0 1px var(--accent), inset 3px 0 0 var(--accent); }
-  .picklock {
-    width: 100%; height: 28px; padding: 0 8px;
-    margin-bottom: var(--sp-2);
-    font-size: 12px; line-height: 1;
-    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  }
-  .picklock svg { width: 11px; height: 11px; flex: none; }
-  .picklock:disabled { opacity: 0.7; cursor: default; }
-  .picklock:disabled:hover { background: var(--accent-dim); color: var(--accent); }
-  .slot h3 {
-    margin: 0 0 var(--sp-2);
-    font-size: 11px; font-weight: 500; line-height: 16px; letter-spacing: 0.06em; text-transform: uppercase;
-    color: var(--text-secondary);
-    display: flex; align-items: center; justify-content: center; gap: 6px;
-  }
-  .slot h3 svg { color: var(--accent); flex: none; }
-  select {
-    width: 100%; font: inherit; font-size: 13px;
-    padding: 7px 22px 7px 8px; margin-bottom: var(--sp-2);
-    text-overflow: ellipsis;
-    background: var(--layer-2); color: var(--text-primary);
-    border: 1px solid var(--outline); border-radius: 8px;
-    cursor: pointer; transition: border-color 70ms var(--ease-standard);
-  }
-  select:hover:not(:disabled) { border-color: var(--accent); }
-  select:disabled { opacity: 0.38; cursor: not-allowed; }
-  .portrait-wrap { position: relative; width: 64px; margin: var(--sp-2) auto; }
-  .portrait {
-    width: 64px; height: 64px; border-radius: 8px; display: block;
-  }
-  .portrait-empty {
-    width: 64px; height: 64px; border-radius: 8px; margin: var(--sp-2) auto;
-    border: 1px dashed var(--outline); display: grid; place-items: center;
-    color: var(--text-muted); font-size: 20px;
-  }
-  .cstat { font-size: 12px; line-height: 18px; color: var(--text-secondary); }
-  .cstat .dim { color: var(--text-muted); }
-  .scorechip {
-    display: inline-block; margin-top: var(--sp-2);
-    font-size: 12px; line-height: 16px; font-weight: 600;
-    color: var(--accent); background: var(--accent-dim);
-    border-radius: 999px; padding: 3px 12px;
-  }
-
-  /* ---- top comps ---- */
-  .tabs { display: inline-flex; gap: 4px; background: var(--layer-2); border-radius: 999px; padding: 3px; }
-  /* an author display value outranks the UA [hidden] rule — restore it */
-  .tabs[hidden] { display: none; }
-  .tabs button {
-    font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
-    background: none; border: none; color: var(--text-secondary);
-    border-radius: 999px; padding: 5px 14px;
-    transition: color 70ms var(--ease-standard), background 70ms var(--ease-standard);
-  }
-  .tabs button:hover { color: var(--text-primary); }
-  .tabs button.active { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-  /* top-level page switcher — same pill strip, sitting above whichever page
-     is open. Five pages outgrow a phone's width, so the strip caps at the
-     viewport and scrolls sideways (scrollbar hidden — the clipped pill at
-     the edge is the affordance) instead of overflowing the page. */
-  .page-tabs { position: relative; margin-bottom: var(--sp-4); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .page-tabs::-webkit-scrollbar { display: none; }
-  .page-tabs button { font-size: 13px; padding: 7px 16px; white-space: nowrap; flex: none; }
-
-  /* Org chart */
-  .org-chart { max-width: 1120px; margin: 0 auto var(--sp-4); }
-  .org-person {
-    display: flex; align-items: flex-start; gap: var(--sp-3);
-    background: var(--layer-2); padding: var(--sp-4); border-radius: var(--radius);
-  }
-  .org-person svg {
-    flex: none; width: 36px; height: 36px; padding: var(--sp-2);
-    color: var(--text-secondary); background: var(--layer-1); border-radius: 50%;
-  }
-  .org-person strong { display: block; color: var(--text-primary); font-size: 1rem; line-height: 22px; font-weight: 600; }
-  .org-person div { color: var(--text-secondary); }
-  .org-head { max-width: 360px; margin: auto; border: 1px solid var(--outline); }
-  .org-head svg { background: var(--accent-dim); color: var(--accent); }
-  .org-teams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; padding-top: var(--sp-5); }
-  .org-team { position: relative; padding: var(--sp-5) var(--sp-2) 0; }
-  .org-team h3 {
-    text-align: center; color: var(--text-secondary); font-size: .75rem; font-weight: 600;
-    text-transform: uppercase; letter-spacing: .06em; margin: var(--sp-2) 0 var(--sp-3);
-  }
-  .org-team ul { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
-  .org-teams::before, .org-team::before, .org-teams::after {
-    content: ""; position: absolute; left: 50%; top: 0; height: var(--sp-5); border-left: 1px solid var(--outline);
-  }
-  .org-teams::after {
-    top: var(--sp-5); left: calc(100% / 6); right: calc(100% / 6);
-    height: 0; border-top: 1px solid var(--outline);
-  }
-  @media (max-width: 840px) {
-    .org-head { max-width: none; }
-    .org-teams { display: block; padding: 0 0 0 var(--sp-5); }
-    .org-team { padding: var(--sp-4) 0 0; }
-    .org-team h3 { text-align: left; margin: 0 0 var(--sp-2); }
-    .org-teams::before { left: var(--sp-2); height: 100%; }
-    .org-teams::after { display: none; }
-    .org-team::before {
-      left: calc(-1 * var(--sp-4)); top: calc(var(--sp-4) + 10px);
-      width: var(--sp-3); height: 0; border-top: 1px solid var(--outline);
-    }
-    .org-team:last-child::before { height: calc(100% - var(--sp-4) - 10px); background: var(--layer-1); border-left: none; }
-    .org-person { padding: var(--sp-3); gap: var(--sp-2); }
-  }
-
-  table { width: 100%; border-collapse: separate; border-spacing: 0 var(--sp-1); font-size: 14px; }
-  .table-action { border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; padding: 0; cursor: pointer; }
-  .table-action:focus-visible, .mh-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  th {
-    text-align: left; color: var(--text-muted); font-weight: 500; font-size: 11px;
-    letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 10px;
-  }
-  td { padding: 9px 10px; background: var(--layer-2); }
-  td:first-child { border-radius: 8px 0 0 8px; }
-  td:last-child { border-radius: 0 8px 8px 0; }
-  tr.comp-row { cursor: pointer; }
-  tr.comp-row td { transition: background 70ms var(--ease-standard); }
-  tr.comp-row:hover td { background: var(--layer-3); }
-  tr.comp-row { animation: rise 150ms var(--ease-entrance) both; animation-delay: calc(var(--i) * 30ms); }
-  @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-  .rank {
-    display: inline-grid; place-items: center;
-    width: 24px; height: 24px; border-radius: 50%;
-    font-size: 12px; font-weight: 600;
-    background: var(--layer-3); color: var(--text-secondary);
-  }
-  .rank.r1 { background: var(--accent); color: var(--on-accent); }
-  /* the "winner" of the Worst team tab — first place is nothing to be proud of */
-  .rank.rneg { background: var(--negative-dim); color: var(--negative); }
-  .wr-cell { display: flex; align-items: center; gap: 10px; }
-  .wr-cell b { font-weight: 600; }
-  .wr-bar { flex: 1; max-width: 110px; height: 4px; background: var(--layer-3); border-radius: 2px; overflow: hidden; }
-  .wr-bar > div { height: 100%; background: var(--accent); border-radius: 2px; }
-  .champ-icons { white-space: nowrap; }
-  .ci { position: relative; display: inline-block; margin-right: 4px; vertical-align: middle; }
-  .ci img {
-    width: 32px; height: 32px; border-radius: 8px; display: block;
-    transition: transform 70ms var(--ease-standard);
-  }
-  .ci:hover img { transform: scale(1.25); }
-  .ci::after {
-    content: attr(data-tip);
-    position: absolute; left: 50%; bottom: calc(100% + 8px);
-    transform: translateX(-50%) translateY(2px);
-    background: var(--layer-3); color: var(--text-primary);
-    border-radius: 8px;
-    padding: 5px 10px; font-size: 12px; font-weight: 500; white-space: nowrap;
-    box-shadow: var(--elev-md);
-    opacity: 0; pointer-events: none; z-index: 6;
-    transition: opacity 110ms var(--ease-entrance), transform 110ms var(--ease-entrance);
-  }
-  .ci:hover::after { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .syn-chip {
-    display: inline-block; font-size: 12px; line-height: 16px; font-weight: 600;
-    border-radius: 999px; padding: 3px 10px;
-  }
-  .syn-chip.pos { background: var(--positive-dim); }
-  .syn-chip.neg { background: var(--negative-dim); }
-
-  /* ---- team profile ---- */
-  .prow { display: flex; align-items: center; gap: 10px; margin-top: var(--sp-3); }
-  .prow .plabel { flex: none; width: 74px; font-size: 12px; line-height: 16px; color: var(--text-secondary); font-weight: 500; }
-  .prow .pmeter { flex: 1; position: relative; height: 4px; background: var(--layer-2); border-radius: 2px; overflow: hidden; }
-  .prow .pmeter > div { height: 100%; border-radius: 2px; background: var(--accent); transition: width 240ms var(--ease-entrance); }
-  .prow .pdpm { flex: none; width: 58px; text-align: right; font-size: 11px; line-height: 16px; color: var(--text-secondary); }
-  .pstatus {
-    flex: none; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase;
-    border-radius: 999px; padding: 3px 10px; min-width: 58px; text-align: center;
-    background: var(--layer-2); color: var(--text-secondary);
-  }
-  .pstatus.good { background: var(--positive-dim); color: var(--positive); }
-  .pstatus.warn { background: var(--warning-dim); color: var(--warning); }
-  .pstatus.bad  { background: var(--negative-dim);  color: var(--negative); }
-  .stackbar { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 6px; }
-  .stackbar > div { height: 100%; }
-  .stackbar .sPhys { background: #e08b3d; }
-  .stackbar .sMagic { background: #6aa8e8; }
-  .stackbar .sTrue { background: #cfd8e3; }
-  .dmglegend { display: flex; gap: 14px; margin-top: 7px; font-size: 12px; line-height: 16px; color: var(--text-secondary); flex-wrap: wrap; }
-  .dmglegend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
-
-  /* ---- draft mode ---- */
-  .draft-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-2); }
-  .dlabel { flex: none; width: 52px; font-size: 11px; line-height: 16px; color: var(--text-secondary); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
-  .dchip {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-size: 12px; line-height: 16px; font-weight: 500;
-    background: var(--layer-2); border: 1px solid var(--outline-variant);
-    border-radius: 999px; padding: 3px 6px 3px 10px;
-    color: var(--text-primary);
-  }
-  .dchip img { width: 20px; height: 20px; border-radius: 5px; }
-  /* semantic sides: bans are red (unavailable), enemy picks are orange —
-     each also carries its row label, never color alone */
-  .dchip-ban { border-color: var(--negative); background: var(--negative-dim); }
-  .dchip-enemy { border-color: var(--enemy); background: var(--enemy-dim); }
-  /* fearless exclusions read as "spent", not "threat" — muted, no red */
-  .dchip-fear { border-color: var(--outline); background: var(--layer-2); }
-  .dchip-fear img { filter: grayscale(0.7); }
-  .dchip.live { border-color: var(--positive); }
-  /* best-answer chips: our counter picks against a specific enemy pick */
-  .answer-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
-  .ans-vs {
-    display: inline-flex; align-items: center; gap: 6px; flex: none;
-    min-width: 140px; font-size: 12px; line-height: 16px; color: var(--text-secondary);
-  }
-  .ans-vs img { width: 20px; height: 20px; border-radius: 5px; }
-  .ans-vs b { color: var(--text-primary); font-weight: 600; }
-  .achip {
-    display: inline-flex; align-items: center; gap: 5px;
-    font: inherit; font-size: 12px; line-height: 16px; font-weight: 600;
-    background: var(--layer-2); border: 1px solid var(--outline-variant);
-    border-radius: 999px; padding: 2px 9px 2px 2px;
-    color: var(--text-primary); cursor: pointer;
-  }
-  .achip img { width: 20px; height: 20px; border-radius: 999px; }
-  .achip:hover { border-color: var(--accent); }
-  .achip.current { border-color: var(--accent); background: var(--accent-dim); }
-  .dchip button {
-    font: inherit; background: none; border: none; cursor: pointer;
-    color: var(--text-secondary); padding: 0 4px; border-radius: 50%;
-  }
-  .dchip button:hover { color: var(--negative); }
-  .dchip select {
-    width: auto; font-size: 11px; padding: 2px 4px; margin: 0;
-    border-radius: 6px;
-  }
-  .dinput {
-    font: inherit; font-size: 13px; width: 150px;
-    padding: 6px 9px;
-    background: var(--layer-2); color: var(--text-primary);
-    border: 1px solid var(--outline); border-radius: 8px;
-  }
-  .live-dot {
-    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-    background: var(--text-muted); margin-right: 5px; vertical-align: 1px;
-  }
-  .live-dot.on { background: var(--positive); animation: pulse 1.6s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: 0.45; } }
-  .draft-state { font-size: 11px; line-height: 16px; font-weight: 400; color: var(--text-muted); text-transform: none; letter-spacing: 0; }
-  .slot .banned-note { color: var(--negative); font-weight: 600; font-size: 12px; }
-  /* Drafting declutters the page: roster and filters are pre-queue decisions,
-     so hide them and leave draft card + win rate + slots + comps. */
-  body.drafting #squadCard, body.drafting #profileCard { display: none; }
-  /* the full optimizer lives in the squad card — surface it on the board
-     while drafting so hiding that card doesn't orphan the main action */
-  body:not(.drafting) #optFull { display: none; }
-  /* Roles locked: the full search would reshuffle who plays where, which is
-     exactly what the lock forbids — hide it and promote the champs-only
-     button to primary so the board still has one obvious main action. */
-  body.roles-locked #optFull { display: none; }
-  body.roles-locked #optChamps {
-    color: var(--on-accent); background: var(--accent); border-color: transparent;
-  }
-  body.roles-locked #optChamps:hover { background: var(--accent); filter: brightness(1.08); }
-  #draftClear, #roleLockBtn, #fearlessBtn {
-    margin-left: var(--sp-2); padding: 3px 10px; height: auto; font-size: 11px; font-weight: 500;
-    letter-spacing: 0; text-transform: none; flex: none;
-  }
-  #fearlessBtn { margin-left: auto; }  /* pushes itself (and the rest) right */
-  .counter-flag { margin-bottom: 8px; }
-  .counter-flag .banned-note { color: var(--negative); font-weight: 600; }
-  .counter-flag .btn {
-    margin-left: 6px; padding: 2px 10px; height: auto; font-size: 11px; font-weight: 500;
-    letter-spacing: 0; text-transform: none;
-  }
-
-  /* ---- rift map ----
-     Stylized Summoner's Rift shown while drafting: our comp pins on blue
-     side, enemy pins on red. Geometry is a 100×100 viewBox, y down — blue
-     base bottom-left, red base top-right, river on the y=x diagonal. */
-  /* capped so the single-column iPad layout doesn't blow it up full-width */
-  .rift { position: relative; aspect-ratio: 1; max-width: 420px; margin: 0 auto var(--sp-4); }
-  /* direct child only — the pins carry their own little role-icon svgs */
-  .rift > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .rf-ground { fill: var(--layer-2); }
-  .rf-side.ours { fill: var(--accent); opacity: 0.05; }
-  .rf-side.enemy { fill: var(--enemy); opacity: 0.05; }
-  .rf-river { stroke: var(--accent); opacity: 0.16; stroke-width: 9; stroke-linecap: round; }
-  .rf-pit { fill: var(--layer-3); }
-  .rf-lane { fill: none; stroke: var(--layer-3); stroke-width: 6; stroke-linecap: round; }
-  .rf-base.ours { fill: var(--accent-dim); stroke: var(--accent); stroke-width: 1.5; }
-  .rf-base.enemy { fill: var(--enemy-dim); stroke: var(--enemy); stroke-width: 1.5; }
-  .rpin {
-    position: absolute; transform: translate(-50%, -50%);
-    width: 34px; height: 34px; border-radius: 50%;
-    display: grid; place-items: center;
-    border: 2px solid; background: var(--layer-1);
-    box-shadow: var(--elev-sm);
-    /* opacity-only entrance: `rise` ends at transform:none, which would
-       cancel the centering translate */
-    animation: rpin-in 150ms var(--ease-entrance) both;
-    transition: transform 70ms var(--ease-standard);
-  }
-  @keyframes rpin-in { from { opacity: 0; } }
-  .rpin:hover { transform: translate(-50%, -50%) scale(1.12); z-index: 5; }
-  .rpin.ours { border-color: var(--accent); }
-  .rpin.enemy { border-color: var(--enemy); }
-  /* dashed ring = the lane is a guess, not a lock — never color alone */
-  .rpin.guess { border-style: dashed; }
-  /* "rpin-empty", not "empty" — .empty is already the page's empty-state
-     style and its padding would balloon the pin */
-  .rpin.rpin-empty { border-style: dashed; background: none; box-shadow: none; opacity: 0.45; }
-  .rpin.rpin-empty.ours { color: var(--accent); }
-  .rpin.rpin-empty.enemy { color: var(--enemy); }
-  .rpin img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-  .rname {
-    position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
-    font-size: 10px; line-height: 12px; font-weight: 600; white-space: nowrap;
-    color: var(--text-primary); background: var(--layer-1);
-    border-radius: 999px; padding: 1px 6px;
-    box-shadow: var(--elev-sm);
-    pointer-events: none;
-  }
-  .rpin::after {
-    content: attr(data-tip);
-    position: absolute; left: 50%; bottom: calc(100% + 8px);
-    transform: translateX(-50%) translateY(2px);
-    background: var(--layer-3); color: var(--text-primary);
-    border-radius: 8px;
-    padding: 5px 10px; font-size: 12px; font-weight: 500; white-space: nowrap;
-    box-shadow: var(--elev-md);
-    opacity: 0; pointer-events: none; z-index: 6;
-    transition: opacity 110ms var(--ease-entrance), transform 110ms var(--ease-entrance);
-  }
-  .rpin:hover::after { opacity: 1; transform: translateX(-50%) translateY(0); }
-  button.rpin { font: inherit; padding: 0; cursor: pointer; }
-  .rpin, .rpin img { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
-  /* our pins drag between lane anchors to reassign roles */
-  .rpin.ours { cursor: grab; touch-action: none; }
-  .rpin.dragging { z-index: 8; cursor: grabbing; transition: none; box-shadow: var(--elev-lg); }
-  .rpin.drop-target { outline: 2px dashed var(--accent); outline-offset: 3px; }
-  /* a locked ally pick — re-optimizing bans and enemy picks leaves it alone.
-     Ring plus badge, never the badge alone: the pin is 34px and the lock has
-     to read at a glance during a timed pick phase. */
-  .rpin.ours.locked { box-shadow: 0 0 0 2px var(--accent-dim), var(--elev-sm); }
-  .rlock {
-    position: absolute; right: -4px; top: -4px;
-    width: 15px; height: 15px; border-radius: 50%;
-    display: grid; place-items: center;
-    background: var(--accent); color: var(--on-accent);
-    box-shadow: var(--elev-sm); pointer-events: none;
-  }
-  .rlock svg { width: 9px; height: 9px; display: block; }
-  .rname .rp {
-    display: block; font-weight: 500; font-size: 9px; line-height: 11px;
-    color: var(--text-secondary); text-align: center;
-  }
-  /* support labels sit above their pin — bot lane pairs share a row, and on
-     narrow screens two below-pin labels would collide */
-  .rpin.rsup .rname { top: auto; bottom: calc(100% + 3px); }
-  /* SE-class screens: champ-only labels, the two-line pills chain-collide
-     down the jungle diagonal at ~270px map width */
-  @media (max-width: 360px) { .rname .rp { display: none; } }
-  /* team labels sit on the fountains */
-  .rside {
-    position: absolute; transform: translate(-50%, -50%);
-    font-size: 9px; line-height: 1; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
-    pointer-events: none;
-  }
-  .rside.ours { left: 9%; top: 91%; color: var(--accent); }
-  .rside.enemy { left: 91%; top: 9%; color: var(--enemy); }
-  .rift-pop {
-    position: absolute; z-index: 9; min-width: 150px;
-    background: var(--layer-3); border-radius: 8px; padding: 10px 12px;
-    box-shadow: var(--elev-lg);
-    display: grid; gap: 8px; font-size: 13px; text-align: left;
-  }
-  .rift-pop select { margin: 0; font-size: 12px; }
-  .rift-pop .btn {
-    height: auto; padding: 5px 10px; font-size: 12px; font-weight: 500;
-    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  }
-  .rift-pop .btn svg { width: 11px; height: 11px; flex: none; }
-  .rlive { color: var(--positive); font-size: 11px; font-weight: 500; }
-  .bchip { padding: 3px; }
-  .bchip img { width: 24px; height: 24px; border-radius: 6px; }
-
-  /* ---- profiles (pseudo op.gg) ---- */
-  .pf-switch { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: var(--sp-4); }
-  .pf-chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    font: inherit; font-size: 12px; line-height: 16px; font-weight: 500; cursor: pointer;
-    color: var(--text-secondary); background: var(--layer-2);
-    border: 1px solid var(--outline-variant); border-radius: 999px;
-    padding: 3px 10px 3px 4px;
-    transition: color 70ms var(--ease-standard), border-color 70ms var(--ease-standard);
-  }
-  .pf-chip img { width: 22px; height: 22px; border-radius: 50%; }
-  .pf-chip:hover { color: var(--text-primary); background: var(--hover-layer); }
-  .pf-chip.active { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); font-weight: 600; }
-  .pf-head { display: flex; gap: var(--sp-4); align-items: center; flex-wrap: wrap; margin-bottom: var(--sp-4); }
-  .pf-head .avatar { width: 56px; height: 56px; border-radius: 12px; }
-  .pf-name { font-size: 18px; font-weight: 600; line-height: 24px; }
-  .pf-name .tag { color: var(--text-muted); font-weight: 400; font-size: 13px; }
-  .pf-rankline { font-size: 12px; line-height: 18px; color: var(--text-secondary); }
-  .pf-rankline b { color: var(--text-primary); }
-  .pf-queues { margin-left: auto; display: grid; gap: 4px; min-width: 230px; }
-  .pf-qrow { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--text-secondary); }
-  .pf-qrow .qname { width: 86px; flex: none; }
-  .pf-qrow b { color: var(--text-primary); }
-  .pf-grid { display: grid; grid-template-columns: 3fr 2fr; gap: var(--sp-5); align-items: start; }
-  /* grid children refuse to shrink below their content by default, and the
-     champ table's nowrap cells would shove the right column off-screen —
-     let the columns shrink and let the table scroll inside its own lane */
-  .pf-grid > * { min-width: 0; }
-  .pf-sec { overflow-x: auto; }
-  /* the pane lives in the ranked-card COLUMN (~560px at a 1024 viewport), so
-     the two-column grid needs the viewport to be comfortably wide, not just
-     desktop-sized — collapse well before the layout itself goes single-column */
-  @media (max-width: 1200px) { .pf-grid { grid-template-columns: 1fr; } .pf-queues { margin-left: 0; } }
-  .pf-sec h4 {
-    margin: 0 0 var(--sp-2); font-size: 11px; font-weight: 500; line-height: 16px;
-    letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted);
-  }
-  .pf-champ { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-  .pf-champ img { width: 28px; height: 28px; border-radius: 8px; }
-  .pf-champ svg { color: var(--text-muted); flex: none; }
-  .ban-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-  .ban-toolbar p { margin: 0; color: var(--text-secondary); }
-  .ban-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 16px; align-items: start; margin-top: 20px; }
-  .ban-file { border: 1px solid var(--outline-variant); border-radius: var(--radius); overflow: hidden; }
-  .ban-file h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 14px;
-    font-size: 14px; background: linear-gradient(105deg, var(--negative-dim), var(--layer-2)); }
-  .ban-file .avatar { width: 26px; height: 26px; border-radius: 50%; }
-  .ban-stamp { margin-left: auto; transform: rotate(-5deg); color: var(--negative); border: 2px solid currentColor;
-    padding: 1px 4px; border-radius: 3px; font: 700 10px/1.2 monospace; letter-spacing: .08em; text-transform: uppercase; }
-  .ban-file ul { list-style: none; padding: 0; margin: 0; }
-  .ban-file li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--outline-variant); }
-  .ban-file li img { width: 36px; height: 36px; border-radius: 6px; filter: grayscale(.75); }
-  .ban-file small { display: block; font-size: 12px; color: var(--text-secondary); }
-  .ban-record { margin-left: auto; text-align: right; white-space: nowrap; }
-  .ban-record b { color: var(--negative); }
-  .pf-sec th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
-  .pf-sec th.sortable:hover { color: var(--text-primary); }
-  .pf-sec th.sorted { color: var(--accent); }
-  .pf-kda { white-space: nowrap; }
-  /* the ratio is a different quantity than the averages it follows — give it
-     a visible gap or "3.0 / 4.0 3.75" reads as one run-on number */
-  .pf-kda b { font-weight: 600; margin-left: 10px; }
-  .pf-kda .dim { color: var(--text-muted); }
-  .pf-duo { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: var(--layer-2); border-radius: 8px; margin-bottom: 4px; font-size: 12px; line-height: 16px; }
-  .pf-duo img { width: 26px; height: 26px; border-radius: 8px; }
-  .pf-duo .who { flex: 1; min-width: 0; }
-  .pf-duo .who b { display: block; font-size: 13px; }
-  .pf-duo .who span { color: var(--text-muted); font-size: 11px; }
-  .pf-mrow {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding: 7px 10px; background: var(--layer-2); border-radius: 8px;
-    margin-bottom: 4px; font-size: 12px; line-height: 16px;
-  }
-  .pf-mrow.win { box-shadow: inset 3px 0 0 var(--positive); }
-  .pf-mrow.loss { box-shadow: inset 3px 0 0 var(--negative); }
-  .pf-mrow img { width: 30px; height: 30px; border-radius: 8px; }
-  .pf-mrow .res { flex: none; width: 14px; font-weight: 600; }
-  .pf-mrow.win .res { color: var(--positive); }
-  .pf-mrow.loss .res { color: var(--negative); }
-  .pf-mrow .mname { min-width: 92px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
-  .pf-mrow .mname svg { color: var(--text-muted); flex: none; }
-  .pf-mrow .dim { color: var(--text-muted); }
-  .pf-mrow .when { margin-left: auto; color: var(--text-muted); white-space: nowrap; }
-
-  /* ---- match history (five-stacks) ---- */
-  .mh-sum { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: var(--sp-4); }
-  .mh-row {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding: 8px 10px; background: var(--layer-2); border-radius: 8px;
-    margin-bottom: 4px; font-size: 12px; line-height: 16px; cursor: pointer;
-  }
-  .mh-row:hover { background: var(--hover-layer); }
-  .mh-row.win { box-shadow: inset 3px 0 0 var(--positive); }
-  .mh-row.loss { box-shadow: inset 3px 0 0 var(--negative); }
-  .mh-row.remake { opacity: 0.6; box-shadow: inset 3px 0 0 var(--text-muted); }
-  .mh-row .res { flex: none; width: 14px; font-weight: 600; }
-  .mh-row.win .res { color: var(--positive); }
-  .mh-row.loss .res { color: var(--negative); }
-  .mh-row .mq { min-width: 68px; font-weight: 600; }
-  .mh-row .dim { color: var(--text-muted); }
-  .mh-row .when { margin-left: auto; color: var(--text-muted); white-space: nowrap; }
-  .mh-row .chev { color: var(--text-muted); transition: transform 0.15s; }
-  .mh-row.open .chev { transform: rotate(180deg); }
-  .mh-detail { padding: 4px 10px 10px; margin: -2px 0 4px; }
-  .mh-detail table { font-size: 12px; }
-  .mh-detail td { white-space: nowrap; }  /* the .pf-sec container scrolls */
-  .mh-detail th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); text-align: left; padding: 4px 8px; }
-  .mh-detail th.mh-side { font-size: 12px; text-transform: none; letter-spacing: 0; }
-  .mh-detail th.mh-side.win { color: var(--positive); }
-  .mh-detail th.mh-side.loss { color: var(--negative); }
-  .mh-detail td { padding: 3px 8px; background: var(--layer-2); }
-  .mh-detail td:first-child { border-radius: 8px 0 0 8px; }
-  .mh-detail td:last-child { border-radius: 0 8px 8px 0; }
-  /* wide enough for "29.3k (1438)" so every damage bar starts at the same x
-     and the lengths actually compare */
-  .mh-detail .wr-cell span { min-width: 12ch; white-space: nowrap; }
-  /* flex-basis 0 means the auto-layout table never grows the damage column
-     for the bar — a floor keeps it a real bar when the table is content-
-     sized (the phone breakpoint, where the scoreboard scrolls sideways) */
-  .mh-detail .wr-bar { min-width: 56px; }
-
-  /* ---- nightmare mode ----
-     The whole page goes cold while the Nightmare blunt rotation tab is open:
-     the same token system, possessed. Set on body (renderTabs toggles it), so
-     the haunted values override both themes for everything inside the page.
-     The global reduced-motion rule caps every animation here to 1ms. */
-  body.nightmare {
-    color-scheme: dark;
-    --surface: #0a0b10;
-    --layer-1: #12141c;
-    --layer-2: #1a1d29;
-    --layer-3: #242838;
-    --text-primary: #cfd9d3;
-    --text-secondary: #8d9c92;
-    --text-muted: #6d7b72;
-    --accent: #6fe3a5;
-    --on-accent: #06130c;
-    --enemy: #d96a4a;
-    --positive: #57c78a;
-    --negative: #ff5d5d;
-    --warning: #d8b34a;
-    --outline: #4c5661;
-    --outline-variant: #2a2e3d;
-    --focus: #9df0c6;
-    --accent-dim: rgba(111, 227, 165, 0.14);
-    --positive-dim: rgba(87, 199, 138, 0.12);
-    --negative-dim: rgba(255, 93, 93, 0.14);
-    --enemy-dim: rgba(217, 106, 74, 0.14);
-    --warning-dim: rgba(216, 179, 74, 0.12);
-    --hover-layer: rgba(207, 217, 211, 0.07);
-    --elev-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-    --elev-md: 0 4px 8px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.6);
-    --elev-lg: 0 12px 28px rgba(0, 0, 0, 0.65);
-  }
-  /* fog: three faint plumes drifting over everything; oversized so the drift
-     never exposes an edge. pointer-events off — it's weather, not UI. */
-  body.nightmare::before {
-    content: ""; position: fixed; inset: -20%; z-index: 30; pointer-events: none;
-    background:
-      radial-gradient(40% 30% at 25% 30%, rgba(140, 170, 160, 0.10), transparent 70%),
-      radial-gradient(50% 35% at 75% 65%, rgba(120, 150, 175, 0.08), transparent 70%),
-      radial-gradient(35% 28% at 55% 12%, rgba(150, 140, 185, 0.07), transparent 70%);
-    animation: fogdrift 26s ease-in-out infinite alternate;
-  }
-  @keyframes fogdrift {
-    from { transform: translate3d(-4%, -2%, 0); }
-    to   { transform: translate3d(4%, 3%, 0); }
-  }
-  /* vignette: the edges of the screen fall away into the dark */
-  body.nightmare::after {
-    content: ""; position: fixed; inset: 0; z-index: 31; pointer-events: none;
-    background: radial-gradient(120% 90% at 50% 40%, transparent 58%, rgba(2, 3, 6, 0.6) 100%);
-  }
-  body.nightmare h1, body.nightmare h2 { text-shadow: 0 0 16px var(--accent-dim); }
-  /* the heading is a failing lamp — steps(1) makes the drops instant */
-  body.nightmare #rankedHead { animation: flicker 5s steps(1) infinite; }
-  @keyframes flicker {
-    0%, 100% { opacity: 1; }
-    88% { opacity: 1; } 89% { opacity: 0.35; } 90% { opacity: 1; }
-    93% { opacity: 0.6; } 94% { opacity: 1; }
-  }
-  /* everyone on the page is a ghost of themselves; hovering a comp's champ
-     briefly brings them back to life */
-  body.nightmare .ci img, body.nightmare .portrait, body.nightmare .avatar,
-  body.nightmare .rpin img, body.nightmare .dchip img {
-    filter: grayscale(0.75) brightness(0.8) sepia(0.2) hue-rotate(130deg);
-  }
-  body.nightmare .ci:hover img { filter: none; }
-  .ghost {
-    display: inline-block;
-    animation: ghostfloat 3s ease-in-out infinite;
-  }
-  @keyframes ghostfloat { 50% { transform: translateY(-3px); } }
-  /* Extra fog sheets and the drifting figures live in #hauntLayer, a fixed
-     overlay setHaunt() creates when the tab opens and removes when it closes.
-     It sits UNDER the body fog/vignette (z 30/31) so the mist veils the
-     figures as they pass; everything is pointer-events-none decoration. */
-  #hauntLayer { position: fixed; inset: 0; z-index: 29; pointer-events: none; overflow: hidden; }
-  #hauntLayer::before, #hauntLayer::after { content: ""; position: absolute; inset: -25%; }
-  #hauntLayer::before {
-    background:
-      radial-gradient(45% 30% at 20% 65%, rgba(150, 175, 168, 0.13), transparent 70%),
-      radial-gradient(55% 35% at 80% 25%, rgba(130, 155, 175, 0.10), transparent 70%);
-    animation: fogdrift 19s ease-in-out infinite alternate-reverse;
-  }
-  #hauntLayer::after {
-    /* ground fog pooling along the bottom of the screen */
-    background:
-      linear-gradient(to top, rgba(150, 172, 165, 0.13), transparent 30%),
-      radial-gradient(60% 25% at 40% 96%, rgba(160, 180, 172, 0.14), transparent 70%);
-    animation: fogdrift 33s ease-in-out infinite alternate;
-  }
-  .specter {
-    position: absolute; width: calc(46px * var(--sc, 1));
-    opacity: 0; filter: blur(1.5px); color: #d3e8dc;
-    animation: specterdrift var(--dur, 14s) linear forwards;
-    will-change: transform, opacity;
-  }
-  .specter svg { display: block; width: 100%; height: auto; animation: specterbob 2.8s ease-in-out infinite; }
-  .specter.flip svg { --fx: -1; }
-  /* the shade: taller, darker, slower — mostly a shape you almost saw */
-  .specter.shade { width: calc(34px * var(--sc, 1)); color: #05070c; filter: blur(2.5px); }
-  @keyframes specterdrift {
-    0% { transform: translateX(0); opacity: 0; }
-    6% { opacity: var(--op, 0.4); }
-    86% { opacity: var(--op, 0.4); }
-    100% { transform: translateX(var(--dx, 130vw)); opacity: 0; }
-  }
-  /* scaleX carries the facing flip so the bob never fights it */
-  @keyframes specterbob {
-    0%, 100% { transform: scaleX(var(--fx, 1)) translateY(0) rotate(-2deg); }
-    50% { transform: scaleX(var(--fx, 1)) translateY(-10px) rotate(2deg); }
-  }
-
-  /* ---- misc ---- */
-  .empty { padding: 44px 20px; text-align: center; color: var(--text-secondary); font-size: 14px; line-height: 1.7; }
-  .empty svg { color: var(--outline-variant); margin-bottom: 10px; }
-  .info {
-    position: relative; display: inline-block; cursor: help; color: var(--text-muted);
-    border: 1px solid var(--outline); border-radius: 50%; width: 15px; height: 15px;
-    font-size: 10px; line-height: 14px; text-align: center; margin-left: 6px; vertical-align: 1px;
-    font-style: normal; font-weight: 600; text-transform: none; letter-spacing: 0;
-  }
-  .info:hover, .info:focus { color: var(--accent); border-color: var(--accent); }
-  .info .tip {
-    display: none; position: absolute; z-index: 10; left: 50%; transform: translateX(-50%);
-    bottom: 24px; width: 270px; background: var(--layer-3); color: var(--text-primary);
-    border-radius: 8px; padding: 11px 13px;
-    font-size: 12px; line-height: 1.55; font-weight: 400; text-align: left;
-    letter-spacing: 0; text-transform: none;
-    box-shadow: var(--elev-lg);
-  }
-  .info:hover .tip, .info:focus .tip { display: block; }
-  /* tips inside the profiles tables live in a scroll container (.pf-sec is
-     overflow-x:auto), and an upward-anchored tip pokes out of that box and
-     gets clipped at the card edge — open it downward over the rows, hugging
-     the right edge (the phone breakpoint's fixed overlay takes over below) */
-  @media (min-width: 601px) {
-    .pf-sec .info .tip { top: 22px; bottom: auto; left: auto; right: -8px; transform: none; }
-    /* the profile head sits at the top of the card — open its tips downward
-       too, or they poke out above the page */
-    .pf-rankline .info .tip { top: 22px; bottom: auto; }
-  }
-  code { background: var(--layer-2); padding: 2px 7px; border-radius: 6px; font-size: 12px; color: var(--accent); }
-  .duo-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); }
-  .duo-boards h3 { margin: 0 0 var(--sp-2); font-size: 1rem; font-weight: 600; }
-  .duo-boards :is(th, td):nth-child(n+3) { text-align: right; white-space: nowrap; }
-  .duo-boards td:nth-child(2) { width: 100%; }
-  .duo-stats { margin-top: var(--sp-3); color: var(--text-secondary); overflow-wrap: anywhere; }
-  .duo-stats strong { color: var(--text-primary); }
-  .duo-player { display: flex; align-items: center; gap: var(--sp-2); overflow-wrap: anywhere; }
-  .duo-player span { display: flex; color: var(--text-secondary); }
-  .duo-switch { display: none; }
-  @media (max-width: 1040px) {
-    .duo-switch { display: flex; }
-    .duo-switch .pf-chip { padding: var(--sp-2) var(--sp-3); }
-    .duo-boards { display: block; }
-    .duo-boards section:not(.active) { display: none; }
-  }
-  @media (max-width: 520px) {
-    .duo-boards thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
-    .duo-boards tbody { display: grid; gap: var(--sp-2); }
-    .duo-boards tr {
-      display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: var(--sp-2);
-      align-items: center; padding: var(--sp-3); background: var(--layer-2); border-radius: 8px;
-    }
-    .duo-boards td { padding: 0; font-size: .875rem; }
-    .duo-boards td:first-child { grid-row: 1 / 3; align-self: start; }
-    .duo-boards td:is(:nth-child(2), :nth-child(5)) { grid-column: span 2; }
-    .duo-boards td:nth-child(4) { text-align: left; }
-    .duo-boards td:nth-child(4)::before { content: "WR "; color: var(--text-secondary); }
-    .duo-boards td:nth-child(5)::before { content: "Rating "; color: var(--text-secondary); }
-    .duo-player { gap: var(--sp-1); }
-  }
-
-  /* ---- leaderboard ---- */
-  .lb-controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
-  .lb-controls label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-  .lb-controls select { width: auto; max-width: 100%; }
-  @media (max-width: 480px) {
-    .lb-controls label { width: 100%; flex-direction: column; align-items: stretch; gap: 4px; }
-  }
-  .lb-method { margin: 8px 0 14px; color: var(--text-muted); font-size: 13px; }
-  .lb-method summary { cursor: pointer; }
-  .lb-controls .pf-switch { margin: 0; }
-  .lb-table th, .lb-table td { white-space: nowrap; }
-  .lb-rank { font-weight: 700; color: var(--text-muted); }
-  .lb-rank.g { color: #e8b923; }
-  .lb-rank.s { color: #a8b2bd; }
-  .lb-rank.b { color: #c07a3d; }
-  .lb-player { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text-primary); }
-  .lb-player img { width: 24px; height: 24px; border-radius: 50%; }
-  #ranked tr[data-lb] { cursor: pointer; }
-  .lb-rating { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 8px;
-    border-radius: 6px; background: var(--accent-dim); color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .lb-rating:hover { box-shadow: inset 0 0 0 1px currentColor; }
-  .lb-rating span { font-size: 16px; line-height: 1; }
-  .lb-breakdown { box-sizing: border-box; width: min(360px, calc(100% - 32px)); max-height: calc(100dvh - 32px);
-    margin: auto; padding: 20px; border: 1px solid var(--outline-variant); border-radius: var(--radius);
-    background: var(--layer-1); color: var(--text-primary); box-shadow: var(--elev-lg); }
-  .lb-breakdown::backdrop { background: rgb(0 0 0 / 55%); }
-  .lb-detail-head, .lb-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .lb-breakdown h2 { margin: 0; font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
-  .lb-breakdown .lb-context { margin: 4px 0 0; color: var(--text-secondary); font-size: 13px; }
-  .lb-dismiss { width: 40px; height: 40px; padding: 0; border: 1px solid var(--outline-variant); border-radius: 8px;
-    background: var(--layer-2); color: var(--text-primary); font-size: 22px; cursor: pointer; }
-  .lb-total { margin: 18px 0; padding: 12px; background: var(--accent-dim); border-radius: 8px; font-weight: 600; }
-  .lb-total strong { color: var(--accent); font-size: 22px; }
-  .lb-breakdown small { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
-  .lb-benchmark { margin: 10px 0 0; font-size: 13px; color: var(--text-secondary); }
-  .lb-breakdown dl, .lb-breakdown dd { margin: 0; }
-  .lb-measure { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px 12px; font-size: 14px; }
-  .lb-measure + .lb-measure { margin-top: 16px; }
-  .lb-measure dd { font-weight: 650; font-variant-numeric: tabular-nums; }
-  .lb-measure::after { content: ""; grid-column: 1/-1; height: 4px; border-radius: 9px;
-    background: linear-gradient(to right, var(--accent) var(--earned), var(--outline-variant) var(--earned)); }
-  @media (pointer: coarse) {
-    .lb-rating, .lb-dismiss, .lb-controls .pf-chip { min-height: 44px; min-width: 44px; }
-  }
-  /* ---- touch (iPad/phone, any orientation) ---- */
-  @media (pointer: coarse) {
-    /* <16px text inputs trigger iPadOS/iOS Safari's zoom-on-focus */
-    select, .dinput { font-size: 16px; }
-    /* keep slider thumbs out of the browser's edge-swipe zone, and give the
-       thumbs full control of their touches (no scroll/nav interpretation) */
-    .mfloor { padding-inline: 16px; }
-    .dualrange input[type="range"], .mfloor input[type="range"] { touch-action: none; }
-    .btn { min-height: 44px; }
-    #draftClear, #roleLockBtn { min-height: 0; }
-    .player input { width: 20px; height: 20px; }
-    .dualrange { height: 32px; }
-    .dualrange input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; }
-    .dualrange input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
-    .dchip button { padding: 4px 8px; }
-    .tabs button { padding: 8px 16px; }
-    /* pins are drag handles and tap targets on touch */
-    .rpin { width: 44px; height: 44px; }
-    .info { width: 20px; height: 20px; line-height: 18px; font-size: 12px; }
-  }
-
-  /* ---- mobile ---- */
-  .h2tabs { margin-left: auto; }
-  @media (max-width: 600px) {
-    body { overflow-x: hidden; }
-    .shell { padding: var(--sp-3) var(--sp-3) 44px; }
-    header { gap: var(--sp-2); margin-bottom: var(--sp-4); }
-    h1 { font-size: 20px; }
-    /* chips drop to their own row; the buttons share the next one */
-    .patchbar { order: 5; margin-left: 0; width: 100%; }
-    #refreshBtn, #flexToggle, #roleToggle, #draftToggle, #themeToggle {
-      order: 6; flex: 1; margin-left: 0;
-      padding: 0 var(--sp-2); font-size: 13px; white-space: nowrap;
-    }
-    .layout { gap: var(--sp-3); }
-    .card { padding: var(--sp-3); margin-bottom: var(--sp-3); }
-    .player { padding: 10px 8px; }
-    .player input { width: 18px; height: 18px; }
-    .hero-num { font-size: 28px; }
-    #optChamps { width: 100%; }
-    .mirror-bar .toggle { flex: 1; }
-    .mirror-bar .mfloor { flex-basis: 100%; max-width: none; margin-left: 0; }
-    /* the rift map renders on phones too — at this width it's the same
-       ~330px it gets in the desktop column, and coarse-pointer pins are
-       full 44px touch targets */
-    /* slots become compact rows so the whole comp fits one screen */
-    .roles { grid-template-columns: 1fr; gap: var(--sp-2); }
-    .slot {
-      display: grid;
-      grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-areas: "img role role" "img psel csel" "img stat stat";
-      gap: 4px 10px; align-items: center;
-      padding: 10px 12px; text-align: left;
-    }
-    /* the lock button only claims a row when it's actually rendered —
-       reserving one unconditionally leaves a gap on every unpicked slot */
-    .slot:has(.picklock) {
-      grid-template-areas: "img role role" "img psel csel" "img lock lock" "img stat stat";
-    }
-    .slot .picklock {
-      grid-area: lock; width: auto; justify-self: start;
-      height: 30px; padding: 0 12px; margin: 2px 0 0;
-    }
-    .slot h3 { grid-area: role; justify-content: flex-start; margin: 0; }
-    .slot select { margin: 0; }
-    .slot select[data-kind="player"] { grid-area: psel; }
-    .slot select[data-kind="champ"] { grid-area: csel; }
-    .slot .portrait-wrap, .slot .portrait-empty { grid-area: img; margin: 0; align-self: start; }
-    .slot .portrait, .slot .portrait-empty { width: 52px; height: 52px; }
-    .slot .portrait-wrap { width: 52px; }
-    .slot > .cstat { grid-area: stat; }
-    .slot > .cstat.dim { display: none; }  /* role-comfort hint — desktop only */
-    .slot .cstat br { display: none; }
-    .slot .cstat details br { display: initial; }
-    .slot .cstat .dim, .slot .cstat .scorechip { margin-left: 8px; }
-    .slot .scorechip { margin-top: 0; }
-    /* 16px stops iOS Safari's zoom-on-focus */
-    select { font-size: 16px; padding: 9px 8px; }
-    h2 { flex-wrap: wrap; }
-    .h2tabs { margin-left: 0; }
-    /* comps table: compact enough to fit, scrollable if it still doesn't */
-    #ranked { overflow-x: auto; }
-    #ranked table { font-size: 12px; }
-    td { padding: 7px 6px; }
-    th { padding: 2px 6px; }
-    .rank { width: 22px; height: 22px; font-size: 11px; }
-    .wr-bar { display: none; }
-    /* ...except an open scoreboard's damage bars — comparing damage at a
-       glance is what the expanded view is for */
-    .mh-detail .wr-bar { display: block; }
-    .ci { margin-right: 2px; }
-    .ci img { width: 26px; height: 26px; }
-    .syn-chip { font-size: 11px; padding: 3px 7px; }
-    /* anchored tips get clipped by the table's scroll container and the
-       viewport on a phone — show them as a fixed overlay instead */
-    .info .tip {
-      position: fixed; left: 16px; right: 16px; width: auto;
-      top: 50%; bottom: auto; transform: translateY(-50%);
-      z-index: 50; font-size: 13px;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
-  }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Inter:wght@400;500;600;650;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/composition.css">
+<link rel="stylesheet" href="static/records.css">
+<link rel="stylesheet" href="static/inhouse.css?v=2">
+<link rel="stylesheet" href="static/scheduler.css?v=20261209-month-row">
+<link rel="stylesheet" href="static/live-views.css">
 <script>
   // Apply the saved theme before first paint. Unset: desktop widths default
   // to dark (the design-lead theme); phones keep following the system.
   { const t = localStorage.getItem("theme");
     if (t) document.documentElement.dataset.theme = t;
-    else if (matchMedia("(min-width: 601px)").matches) document.documentElement.dataset.theme = "dark"; }
+    else {
+      const system = matchMedia("(prefers-color-scheme: light)");
+      const useSystem = () => {
+        if (!localStorage.getItem("theme"))
+          document.documentElement.dataset.theme = innerWidth <= 600 && system.matches ? "light" : "dark";
+      };
+      useSystem();
+      system.addEventListener("change", useSystem);
+    }
+  }
 </script>
 </head>
-<body>
-<div class="shell">
-  <header>
-    <button class="sigil" id="mascotBtn" title="Chat with Compy" aria-label="Chat with Compy">
-      <img src="static/logo-chibi.svg" alt="Comp Builder mascot">
-    </button>
-    <div>
+<body class="starting">
+<a class="skip" href="#app">Skip to workspace</a>
+<header class="masthead">
+  <div class="shell mast-inner">
+    <div class="brand">
+      <button class="sigil" id="mascotBtn" title="Chat with Compy" aria-label="Chat with Compy" aria-controls="chatDock" aria-expanded="false">
+        <img src="static/logo-chibi.svg" alt="">
+      </button>
+      <button class="chat-fab" id="chatFab" aria-controls="chatDock" aria-expanded="false" title="Chat with Compy" aria-label="Chat with Compy">
+        <img src="static/logo-chibi.svg" alt="">
+      </button>
       <h1>Comp Builder</h1>
     </div>
-    <div class="patchbar" id="sub"><span class="chip">Loading account data…</span></div>
-    <button id="refreshBtn" class="btn" hidden title="Pull the group's newest games"><span class="spin">⟳</span> Refresh</button>
-    <button id="roleToggle" class="btn toggle" title="Emphasize games in the assigned role; off-role champion games still contribute at reduced weight">Role WR</button>
-  <button id="draftToggle" class="btn toggle" title="Draft assist: bans and enemy picks filter the board (auto-synced when lcu_bridge.py runs)">Draft</button>
-    <button id="themeToggle" class="btn toggle" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">◐</button>
-  </header>
-  <main id="app"></main>
-</div>
+    <div class="utilities">
+      <div id="sub" class="patchbar"></div>
+      <button id="refreshBtn" class="btn" hidden title="Pull the group's newest games"><span class="spin" aria-hidden="true">⟳</span><span class="refresh-text">Refresh</span></button>
+      <span id="refreshNote" role="status" hidden></span>
+      <button id="themeToggle" class="tool-icon" title="Switch theme" aria-label="Switch theme">
+        <svg class="sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        <svg class="moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M21 14A9.2 9.2 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>
+      </button>
+    </div>
+    <div id="modes">
+      <span class="queue-scope">Ranked Flex</span>
+      <button id="roleToggle" class="btn toggle" title="Give more weight to games in the assigned role. Other roles still contribute.">Weight by role</button>
+      <button id="draftToggle" class="btn toggle" title="Enter bans and enemy picks, or sync with the League client">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 4 1 12 13-2 2L4 7 3 3ZM14 20l6-6m-2 4 3 3M3 21l5-5m2 4-6-6m10-6 4-4 3-1-1 4-4 4"/></svg>
+        Draft<span class="switch" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="shell" id="app" tabindex="-1">
+  <div class="loading" role="status">Loading player records…</div>
+</main>
+<div id="announcement" role="status" class="visually-hidden"></div>
 
-<button class="chat-fab" id="chatFab" title="Chat with Compy" aria-label="Chat with Compy">
-  <img src="static/logo-chibi.svg" alt="">
-</button>
-<div class="chat-dock" id="chatDock" hidden>
+
+<div class="chat-dock" id="chatDock" role="region" aria-label="Chat with Compy" hidden>
   <div class="chat-head">
     <img src="static/logo-chibi.svg" alt="">
     <div><b>Compy</b></div>
@@ -1842,13 +664,13 @@ function pickEvidence(riotId, champId, role) {
 function evidenceHTML(e) {
   const sample = e.roleGames < 5 ? "Limited role evidence" : e.roleGames < 20 ? "Some role evidence" : "Larger role sample";
   const points = n => `${n>=0?"+":""}${(n*100).toFixed(1)} pts`;
-  return `<details style="margin-top:8px"><summary>Why this pick · ${sample}</summary>
+  return `<div class="evidence"><b>Why this pick · ${sample}</b>
     ${e.roleSupported?"":'<div class="banned-note">Unproven role: insufficient personal or meta role evidence. Treat this score as exploratory.</div>'}
     <div class="dim">${e.roleGames} observed role games · ${e.effectiveGames.toFixed(1)} weighted games<br>
     Prior: ${pct(e.prior)} · ${pct(e.priorWeight)} of the shrunk record<br>${e.source}<br>
     Role comfort ${points(e.comfort)} · role penalty ${points(-e.rolePenalty)}<br>
     Matchup residual ${points(e.matchup)} · mastery used for eligibility<br>
-    Evidence labels describe sample size, not a calibrated confidence level.</div></details>`;
+    Evidence labels describe sample size, not a calibrated confidence level.</div></div>`;
 }
 
 function emptyPoolMessage() {
@@ -2099,22 +921,10 @@ const gamesControl = sfx => `<div class="mfloor">
 // tabs inside the comps card; as page-level features they get the full
 // width, survive role locks, and stop crowding the comps tab strip.
 const PAGE_TITLE = { profiles: "Player profiles", history: "Match history",
-  inhouse: "In House", board: "Leaderboard", duos: "Duos", bans: "Wall of Shame", org: "Org Chart" };
+  inhouse: "In House", board: "Leaderboard", duos: "Duos", bans: "Ban List", schedule: "Schedule", org: "Org Chart" };
 const requestedPage = typeof location !== "undefined" && new URLSearchParams(location.search).get("page");
 let page = ["schedule", "org", "duos", "inhouse"].includes(requestedPage) ? requestedPage : "builder";
 let schedulerModule, schedulerLoad;
-
-const pageNav = () => `<nav class="tabs page-tabs">
-    <button data-page="schedule" class="${page === "schedule" ? "active" : ""}">Schedule</button>
-    <button data-page="builder" class="${page === "builder" ? "active" : ""}">Builder</button>
-    <button data-page="profiles" class="${page === "profiles" ? "active" : ""}" title="Pseudo op.gg: per-player profiles — ranks, roles, champion stats, duos, recent games">Profiles</button>
-    <button data-page="history" class="${page === "history" ? "active" : ""}" title="Every game where one whole team was our five registered accounts — the group's shared match history, with full scoreboards">Match history</button>
-    <button data-page="inhouse" class="${page === "inhouse" ? "active" : ""}">In House</button>
-    <button data-page="board" class="${page === "board" ? "active" : ""}" title="The squad ranked by any metric — win rate, KDA, damage, kill participation, and more">Leaderboard</button>
-    <button data-page="duos" class="${page === "duos" ? "active" : ""}">Duos</button>
-    <button data-page="bans" class="${page === "bans" ? "active" : ""}">Ban List</button>
-    <button data-page="org" class="${page === "org" ? "active" : ""}">Org Chart</button>
-  </nav>`;
 
 function renderOrgPane() {
   const person = (name, title, icon) => `
@@ -2150,35 +960,96 @@ function renderOrgPane() {
   </div>`;
 }
 
-function wirePageNav() {
-  document.querySelectorAll("[data-page]").forEach(b =>
-    b.addEventListener("click", () => setPage(b.dataset.page)));
-  // the strip scrolls on a phone and every render resets it — keep the
-  // active pill in view by scrolling the STRIP, never scrollIntoView: that
-  // walks every scrollable ancestor and yanked the page ~357px down on load.
-  const act = document.querySelector(".page-tabs button.active");
-  const strip = act && act.closest(".page-tabs");
-  if (strip && strip.scrollWidth > strip.clientWidth) {
-    const lo = act.offsetLeft, hi = lo + act.offsetWidth;
-    if (lo < strip.scrollLeft) strip.scrollLeft = lo;
-    else if (hi > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = hi - strip.clientWidth;
+// A landscape iPad can have room for a side panel. Preserve the user's
+// disclosure choice independently for the sidebar and compact layouts.
+const squadExpanded = { wide: true, compact: false };
+const squadLayout = () => innerWidth >= 1100 ? "wide" : "compact";
+
+const navigation = [
+  ["builder", "Builder", "M12 3 2 8l10 5 10-5L12 3ZM2 12l10 5 10-5M2 16l10 5 10-5"],
+  ["schedule", "Schedule", "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18M8 15l2.5 2.5L16 13"],
+  ["profiles", "Profiles", "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"],
+  ["history", "Match history", "M3 4v6h6M4 9a9 9 0 1 1 0 7m8-9v5l3 2", "Matches"],
+  ["inhouse", "In House", "M3 10 12 3l9 7v10H3zM9 20v-6h6v6"],
+  ["board", "Leaderboard", "M7 4h10v5a5 5 0 0 1-10 0V4Zm0 2H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 2v5m-5 1h10"],
+  ["duos", "Duos", "M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v1"],
+  ["bans", "Ban List", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM6 18 18 6"],
+  ["org", "Org Chart", "M9 3h6v6H9zM3 15h6v6H3zm12 0h6v6h-6zM12 9v3m-6 3v-3h12v3"],
+];
+
+function pageNav() {
+  const item = ([key, title, path, short]) => `<button type="button" data-page="${key}" class="${page === key ? "active" : ""}"${page === key ? ' aria-current="page"' : ""}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>
+    ${short ? `<span class="long-label">${title}</span><span class="short-label">${short}</span>` : title}</button>`;
+  return `<nav class="page-tabs" aria-label="Main">
+    ${navigation.slice(0, 4).map(item).join("")}
+    <button type="button" id="morePagesBtn" aria-expanded="false" aria-controls="otherPages">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h.1m7.9 0h.1m7.9 0h.1" stroke-width="4"/></svg>More
+    </button>
+    <div id="otherPages">${navigation.slice(4).map(item).join("")}</div>
+  </nav>`;
+}
+
+function closeMore(restoreFocus = false) {
+  const trigger = $("#morePagesBtn");
+  if (trigger?.getAttribute("aria-expanded") !== "true") return;
+  trigger.setAttribute("aria-expanded", "false");
+  if (restoreFocus) trigger.focus({ preventScroll: true });
+}
+
+function initNavigation() {
+  $("#app").addEventListener("click", event => {
+    const button = event.target.closest(".page-tabs button");
+    if (!button) return;
+    if (button.id === "morePagesBtn") {
+      button.setAttribute("aria-expanded", String(button.getAttribute("aria-expanded") !== "true"));
+      return;
+    }
+    closeMore(true);
+    setPage(button.dataset.page);
+  });
+  for (const type of ["pointerdown", "focusin"]) {
+    document.addEventListener(type, event => {
+      if (!event.target.closest(".page-tabs")) closeMore();
+    });
   }
+  document.addEventListener("keydown", event => { if (event.key === "Escape") closeMore(true); });
+}
+
+function updateSquadCount() {
+  const count = $("#squadCount");
+  if (!count) return;
+  const size = D.players.filter(p => included[p.riotId]).length;
+  count.textContent = size + " of " + D.players.length + " selected";
+  count.classList.toggle("lowdata", size < 5);
+  if ($("#optFull")) $("#optFull").disabled = size < 5;
+  count.textContent += size < 5 ? " · Need 5" : "";
+}
+
+function announce(message) {
+  const status = $("#announcement");
+  if (status) status.textContent = message;
 }
 
 function setPage(p) {
-  if (p === page) return;
-  page = p;
-  render();
-  // returning to the builder restores whichever comp list was showing
-  if (page === "builder" && rankedTabs[activeTab]) renderTabs();
+  if (p !== page) {
+    page = p;
+    render();
+  }
+  if (typeof window !== "undefined") {
+    window.scrollTo(0, 0);
+    $("#app").focus({ preventScroll: true });
+  }
 }
 
 function render() {
+  tableObserver?.disconnect();
+  document.title = page === "builder" ? "Comp Builder" : PAGE_TITLE[page] + " · Comp Builder";
+  document.body.setAttribute?.("data-view", page);
   if (page === "schedule") {
     document.body.classList.remove("nightmare");
     setHaunt(false);
     $("#app").innerHTML = `${pageNav()}<div id="schedulePane"><p class="hint">Loading shared availability…</p></div>`;
-    wirePageNav();
     schedulerLoad ||= import('./static/scheduler.mjs?v=20261209-month-row');
     schedulerLoad.then(module => {
       schedulerModule = module;
@@ -2194,12 +1065,10 @@ function render() {
     // the nightmare haunts the worst-comps tab — it doesn't follow you here
     document.body.classList.remove("nightmare");
     setHaunt(false);
-    $("#app").innerHTML = `${pageNav()}
-      <div class="card">
-        <h2 style="margin-bottom:14px">${PAGE_TITLE[page]}</h2>
-        <div id="ranked"></div>
-      </div>`;
-    wirePageNav();
+    $("#app").innerHTML = `${pageNav()}<section class="records" data-view="${page}">
+      <h2>${PAGE_TITLE[page]}</h2>
+      <div id="ranked"></div>
+    </section>`;
     if (page === "profiles") renderProfilePane();
     else if (page === "inhouse") {
       const pane = $("#ranked");
@@ -2217,103 +1086,126 @@ function render() {
     else renderHistoryPane();
     return;
   }
+  const roster = D.players.map(p => {
+    const games = p.champions.reduce((a, c) => a + c.games, 0);
+    const wins = p.champions.reduce((a, c) => a + c.wins, 0);
+    const QUEUE_TAG = { "420": "solo", "440": "flex", "700": "clash", "710": "clash" };
+    // Solo/flex records come from the league entry when there is one —
+    // the same season numbers the client shows — so the list can't
+    // contradict the in-game profile. Queues without a ladder entry
+    // fall back to the tracked-window aggregate.
+    const split = p.queues
+      ? Object.entries(p.queues)
+          .sort(([a], [b]) => a - b)
+          .map(([qid, s]) => {
+            const r = (p.ranks || {})[qid];
+            const rec = r && r.tier && (r.wins + r.losses)
+              ? { games: r.wins + r.losses, wins: r.wins } : s;
+            return `<span class="q">${(QUEUE_TAG[qid] || "q" + qid).toUpperCase()}</span> ${pct(rec.wins / rec.games)}<small>${rec.games} games</small>`;
+          })
+          .join("")
+      : `${games ? pct(wins / games) : "–"} · ${games}g`;
+    const [name, tag] = p.riotId.split("#");
+    return `<label class="player">
+      ${avatar(p.riotId)}
+      <span class="who"><span class="name">${esc(name)}</span><span class="tag">#${esc(tag || "")}<span data-notes="${esc(p.riotId)}">${playerNotes(p)}</span></span></span>
+      <span class="qsplit">${split}</span>
+      <input type="checkbox" aria-label="Include ${esc(p.riotId)}" data-player="${esc(p.riotId)}" ${included[p.riotId] ? "checked" : ""}>
+    </label>`;
+  }).join("");
   $("#app").innerHTML = `${pageNav()}
     <div class="layout">
-      <div>
-        <div class="card" id="squadCard">
-          <h2>Squad</h2>
-          <div class="hint" style="margin-bottom:10px">Searches the selected squad for strong five-player comps.</div>
-          ${D.players.map(p => {
-            const games = p.champions.reduce((a, c) => a + c.games, 0);
-            const wins = p.champions.reduce((a, c) => a + c.wins, 0);
-            const QUEUE_TAG = { "420": "solo", "440": "flex", "700": "clash", "710": "clash" };
-            // Solo/flex records come from the league entry when there is one —
-            // the same season numbers the client shows — so the list can't
-            // contradict the in-game profile. Queues without a ladder entry
-            // fall back to the tracked-window aggregate.
-            const split = p.queues
-              ? Object.entries(p.queues)
-                  .sort(([a], [b]) => a - b)
-                  .map(([qid, s]) => {
-                    const r = (p.ranks || {})[qid];
-                    const rec = r && r.tier && (r.wins + r.losses)
-                      ? { games: r.wins + r.losses, wins: r.wins } : s;
-                    return `<span class="q">${(QUEUE_TAG[qid] || "q" + qid).toUpperCase()}</span> ${pct(rec.wins / rec.games)} · ${rec.games}g`;
-                  })
-                  .join("<br>")
-              : `${games ? pct(wins / games) : "–"} · ${games}g`;
-            const [name, tag] = p.riotId.split("#");
-            return `<label class="player">
-              <input type="checkbox" data-player="${p.riotId}" ${included[p.riotId] ? "checked" : ""}>
-              ${avatar(p.riotId)}
-              <span class="who"><span class="name">${name}</span><span class="tag">#${tag || ""}<span data-notes="${p.riotId}">${playerNotes(p)}</span></span></span>
-              <span class="qsplit">${split}</span>
-            </label>`;
-          }).join("")}
+      <details id="squadCard" class="panel" ${squadExpanded[squadLayout()] ? "open" : ""}>
+        <summary>
+          <span class="section-title">Squad</span>
+          <span class="selection-count" id="squadCount"></span>
+          <span class="caret" aria-hidden="true"></span>
+        </summary>
+        <div class="squad-list">
+          <p class="hint">Choose at least five players to optimize.</p>
+          ${roster}
+        </div>
+      </details>
+      <div class="card" id="riftCard" hidden></div>
+      <div class="workspace">
+        <div class="board-head">
+          <h2>Your lineup</h2>
+          <span id="lineupCount"></span>
+          <div class="board-actions">
+            <button class="btn" id="optChamps" aria-label="Optimize picks · Keep roles &amp; pick champs" aria-describedby="lineupCount" title="Find champions for the five players in their current roles"><span class="long-label">Keep roles &amp; pick champs</span><span class="short-label">Optimize picks</span></button>
+            <button class="btn" id="optFull" title="Find the best players, roles and champions for this squad">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg>
+              Optimize comp
+            </button>
+          </div>
+        </div>
+        <div id="lineupNotice" role="status" hidden></div>
+        <div class="roles" id="slots"></div>
+        <section class="criteria" aria-label="Pick filters">
+          <h2><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>Pick filters</h2>
           ${masteryControl("")}
           ${gamesControl("")}
           ${roleEligibilityControl("")}
-          <button class="btn full" id="opt">Optimize comp</button>
+        </section>
+        <div class="insights panel">
+          <section class="score">
+            <h2>Composition score</h2>
+            <div class="hero-row">
+              <span class="hero-num" id="hero">–</span>
+              <span class="hero-delta" id="heroDelta" hidden></span>
+              <span class="verdict" id="verdict" hidden></span>
+            </div>
+            <div class="meter"><span class="tick"></span><div class="fill" id="meter" style="width:0%"></div></div>
+            <div class="wintrend" id="winTrend" hidden></div>
+            <p class="hint" id="gradeScope" hidden></p>
+            <p class="hint" id="scoreEvidence" hidden></p>
+            <div class="breakdown" id="breakdown"></div>
+            <details id="scoreMethod"><summary>How scoring works</summary>
+              <p class="hint">A recommendation heuristic, not a calibrated chance of winning.</p>
+              <p class="hint" id="scoreScope"></p>
+              <p class="hint">Average slot score <b id="averageScore"></b>. Each player’s role record is weighted toward the champion’s current patch average, then adjusted for role comfort, off-role penalties and available draft matchups.</p>
+              <p class="hint">Shared wins already count toward individual records. Player and champion pair histories carry no extra bonus. The team profile is advisory.</p>
+            </details>
+          </section>
+          ${PROFILES ? `<section id="profileCard">
+            <h2>Team profile</h2>
+            <div id="profile"></div>
+          </section>` : ""}
         </div>
-        <div class="card">
-          <h2>Composition score</h2>
-          <p class="dim" style="font-size:12px">A recommendation heuristic, not a calibrated chance of winning.</p>
-          <div class="hero-row">
-            <span class="hero-num" id="hero">–</span>
-            <span class="hero-delta" id="heroDelta" hidden></span>
-            <span class="verdict" id="verdict" hidden></span>
+        <section class="recommendations">
+          <div class="results-head">
+            <h2 id="rankedHead">Top compositions</h2>
+            <div class="result-options">
+              <button class="btn toggle ${uniqueComps ? "active" : ""}" id="uniqueToggle" aria-pressed="${uniqueComps}"
+                title="Avoid reusing player and champion pairings from a higher result">No repeats</button>
+              <button class="btn toggle ${fearless ? "active" : ""}" id="fearlessBtn2" aria-pressed="${fearless}"
+                title="Exclude champions used in matching recommended Flex games from the past six hours">Fearless</button>
+            </div>
           </div>
-          <div class="meter"><span class="tick"></span><div class="fill" id="meter" style="width:0%"></div></div>
-          <div class="wintrend" id="winTrend" hidden></div>
-          <p class="dim" id="gradeScope" style="font-size:12px" hidden></p>
-          <p class="dim" id="scoreEvidence" style="font-size:12px" hidden></p>
-          <div class="breakdown" id="breakdown"></div>
-        </div>
-        <div class="card" id="riftCard" hidden></div>
-        ${PROFILES ? `<div class="card" id="profileCard">
-          <h2>Team profile</h2>
-          <div id="profile"></div>
-        </div>` : ""}
-      </div>
-      <div>
-        <div class="board-head">
-          <button class="btn" id="optChamps">Optimize champs (keep roles)</button>
-          <button class="btn" id="optFull" title="Full search over players, roles, and champions">Optimize comp</button>
-        </div>
-        <div class="roles" id="slots"></div>
-        <div class="mirror-bar">
-          <button class="btn toggle ${strictRole ? "active" : ""}" id="roleToggle2"
-            title="Emphasize games in the assigned role; off-role champion games still contribute at reduced weight">Role WR</button>
-          ${masteryControl("2")}
-          ${gamesControl("2")}
-          ${roleEligibilityControl("2")}
-        </div>
-        <div class="card" style="margin-top:18px">
-          <h2 style="margin-bottom:14px"><span id="rankedHead">Top compositions</span>
-            <button class="btn toggle ${uniqueComps ? "active" : ""}" id="uniqueToggle" style="margin-left:10px"
-              title="Each comp only lists players on champs they don't already hold in a higher comp">No repeats</button>
-            <button class="btn toggle ${fearless ? "active" : ""}" id="fearlessBtn2" style="margin-left:6px"
-              title="Fearless session: a finished flex game from the past 6 hours whose five players and champs exactly match one of these top-10 comps (either list) locks those champions out of suggestions until the game ages out. No bridge needed.">Fearless</button>
-            <span class="tabs h2tabs" id="rankedTabs">
-              <button id="tabAssigned">Roles as set</button>
-              <button id="tabOverall">Best found</button>
-              <button id="tabWorst" title="The inverse search: the worst realistic comp this roster could field — real picks for each lane, the worst records to pilot them">Nightmare blunt rotation</button>
-            </span>
-          </h2>
-          <div id="ranked"><div class="empty">${emptyIcon()}<br>Run the optimizer.</div></div>
-        </div>
+          <div class="tabs" id="rankedTabs" role="group" aria-label="Composition search">
+            <button id="tabOverall">Best found</button>
+            <button id="tabAssigned">Roles as set</button>
+            <button id="tabWorst" title="Find the lowest-scoring eligible lineups">Nightmare blunt rotation</button>
+          </div>
+          <div id="ranked"><div class="empty">Optimize a lineup or choose a search above to compare picks.</div></div>
+        </section>
       </div>
     </div>
     <datalist id="champdl">${Object.keys(CHAMP_BY_NAME).sort()
       .map(k => `<option value="${champName(CHAMP_BY_NAME[k])}">`).join("")}</datalist>`;
-  wirePageNav();
+  $("#squadCard").addEventListener("toggle", e => {
+    if (e.currentTarget.isConnected) squadExpanded[squadLayout()] = e.currentTarget.open;
+  });
+  updateSquadCount();
+
   document.querySelectorAll("[data-player]").forEach(cb =>
     cb.addEventListener("change", e => {
       included[e.target.dataset.player] = e.target.checked;
+      updateSquadCount();
       rankedTabs.overall = rankedTabs.worst = null;  // player pool changed — stale
       if (activeTab === "overall" || activeTab === "worst") switchTab(activeTab);
     }));
-  // the squad card's sliders and their board-head mirrors drive the same state
+  // Both search scopes and the manual picker use these filters.
   const filtersChanged = () => {
     candCache = {};  // candidate lists depend on the filters
     const had = !!rankedTabs[rolesLocked() ? "assigned" : activeTab];
@@ -2323,17 +1215,29 @@ function render() {
     renderScore();
     rerunActiveSearch(had);
   };
-  document.querySelectorAll("#unprovenToggle, #unprovenToggle2").forEach(button=>
+  document.querySelectorAll("#unprovenToggle").forEach(button=>
     button.addEventListener("click",()=>{
       allowUnprovenRoles=!allowUnprovenRoles;
       localStorage.setItem("allowUnprovenRoles",allowUnprovenRoles?"1":"0");
-      document.querySelectorAll("#unprovenToggle, #unprovenToggle2").forEach(el=>{
+      document.querySelectorAll("#unprovenToggle").forEach(el=>{
         el.classList.toggle("active",allowUnprovenRoles);el.setAttribute("aria-pressed",String(allowUnprovenRoles));
       });
       filtersChanged();
     }));
+  const describeLimits = () => {
+    for (const [id, label, value, limit] of [
+      ["#mxSlider", "Mastery maximum", masteryMax, MASTERY_OFF],
+      ["#xgSlider", "Games in role maximum", maxGames, MAX_GAMES_OFF],
+    ]) {
+      // Some accessibility APIs still expose the numeric range endpoint.
+      $(id).setAttribute("aria-label", value === limit ? label + ", no upper limit" : label);
+      $(id).setAttribute("aria-valuetext", value === limit ? "No upper limit" : value.toLocaleString());
+    }
+  };
+  describeLimits();
   const setMasteryRange = (lo, hi) => {
     masteryMin = lo; masteryMax = hi;
+    describeLimits();
     localStorage.setItem("masteryFloor", masteryMin);
     localStorage.setItem("masteryMax", masteryMax);
     document.querySelectorAll("[data-mfval]").forEach(el => el.textContent = masteryLabel());
@@ -2341,17 +1245,18 @@ function render() {
       el.style.left = masteryMin / MASTERY_OFF * 100 + "%";
       el.style.width = (Math.min(masteryMax, MASTERY_OFF) - masteryMin) / MASTERY_OFF * 100 + "%";
     });
-    document.querySelectorAll("#mfSlider, #mfSlider2").forEach(el => { el.value = masteryMin; });
-    document.querySelectorAll("#mxSlider, #mxSlider2").forEach(el => { el.value = Math.min(masteryMax, MASTERY_OFF); });
+    document.querySelectorAll("#mfSlider").forEach(el => { el.value = masteryMin; });
+    document.querySelectorAll("#mxSlider").forEach(el => { el.value = Math.min(masteryMax, MASTERY_OFF); });
     filtersChanged();
   };
   // dragging one bound past the other drags the other bound along
-  document.querySelectorAll("#mfSlider, #mfSlider2").forEach(el =>
+  document.querySelectorAll("#mfSlider").forEach(el =>
     el.addEventListener("input", e => setMasteryRange(+e.target.value, Math.max(masteryMax, +e.target.value))));
-  document.querySelectorAll("#mxSlider, #mxSlider2").forEach(el =>
+  document.querySelectorAll("#mxSlider").forEach(el =>
     el.addEventListener("input", e => setMasteryRange(Math.min(masteryMin, +e.target.value), +e.target.value)));
   const setGamesRange = (lo, hi) => {
     minGames = lo; maxGames = hi;
+    describeLimits();
     localStorage.setItem("minRoleGames", minGames);
     localStorage.setItem("maxRoleGames", maxGames);
     document.querySelectorAll("[data-grval]").forEach(el => el.textContent = gamesLabel());
@@ -2359,18 +1264,15 @@ function render() {
       el.style.left = minGames / MAX_GAMES_OFF * 100 + "%";
       el.style.width = (Math.min(maxGames, MAX_GAMES_OFF) - minGames) / MAX_GAMES_OFF * 100 + "%";
     });
-    document.querySelectorAll("#mgSlider, #mgSlider2").forEach(el => { el.value = minGames; });
-    document.querySelectorAll("#xgSlider, #xgSlider2").forEach(el => { el.value = Math.min(maxGames, MAX_GAMES_OFF); });
+    document.querySelectorAll("#mgSlider").forEach(el => { el.value = minGames; });
+    document.querySelectorAll("#xgSlider").forEach(el => { el.value = Math.min(maxGames, MAX_GAMES_OFF); });
     filtersChanged();
   };
   // dragging one bound past the other drags the other bound along
-  document.querySelectorAll("#mgSlider, #mgSlider2").forEach(el =>
+  document.querySelectorAll("#mgSlider").forEach(el =>
     el.addEventListener("input", e => setGamesRange(+e.target.value, Math.max(maxGames, +e.target.value))));
-  document.querySelectorAll("#xgSlider, #xgSlider2").forEach(el =>
+  document.querySelectorAll("#xgSlider").forEach(el =>
     el.addEventListener("input", e => setGamesRange(Math.min(minGames, +e.target.value), +e.target.value)));
-  // mirrors delegate to the canonical header toggles
-  $("#roleToggle2").addEventListener("click", () => $("#roleToggle").click());
-  $("#opt").addEventListener("click", runOptimize);
   $("#optFull").addEventListener("click", runOptimize);
   $("#optChamps").addEventListener("click", runOptimizeChamps);
   $("#tabAssigned").addEventListener("click", () => switchTab("assigned"));
@@ -2380,12 +1282,14 @@ function render() {
     uniqueComps = !uniqueComps;
     localStorage.setItem("uniqueComps", uniqueComps ? "1" : "0");
     $("#uniqueToggle").classList.toggle("active", uniqueComps);
+    $("#uniqueToggle").setAttribute("aria-pressed", String(uniqueComps));
     renderTabs();  // pools are cached at RANKED_POOL depth — no recompute
   });
   $("#fearlessBtn2").addEventListener("click", toggleFearless);
   renderDraft();
   renderSlots();
   renderScore();
+  if (rankedTabs[activeTab] || rolesLocked()) renderTabs();
 }
 
 // --- draft card ------------------------------------------------------------
@@ -2404,9 +1308,12 @@ function answersBlock() {
     if (!player) continue;
     const top = replacementRecommendations(assign,a.role).slice(0,3);
     const keepCurrent = top.length && top[0].full && top[0].delta < .0005;
-    rows.push(`<div class="answer-row">
+    const summary = keepCurrent ? `Keep ${champName(slots[i].champ)}`
+      : top.length ? `Compare ${champName(top[0].cid)}` : "Review this lane";
+    rows.push(`<div class="answer-row" data-summary="${esc(summary)} vs ${esc(champName(ecid))}">
       <span class="ans-vs"><img src="${champIcon(ecid)}" alt=""><span>vs <b>${champName(ecid)}</b>
         <span class="dim">${ROLE_LABEL[a.role].toLowerCase()}${a.locked ? "" : "?"}</span></span></span>
+      ${keepCurrent ? `<span class="dim" style="font-size:12px">Keep ${esc(champName(slots[i].champ))}: no checked replacement improves the estimate.</span>` : ""}
       ${top.length
         ? top.map(t => {
           const rec=matchupRec(ecid,t.cid,a.role);
@@ -2414,16 +1321,16 @@ function answersBlock() {
           const value=t.full?`${t.delta>=0?"+":""}${(t.delta*100).toFixed(1)} pts`:`slot ${scoreText(t.rankScore)}`;
           const title=`${champName(t.cid)}: ${t.full?"change in full composition estimate before display limits":"individual slot estimate"}. ${matchup}. Tap to lock in for ${player.split("#")[0]}.`;
           return `<button class="achip" data-answer="${i}:${t.cid}" title="${esc(title)}">
-            <img src="${champIcon(t.cid)}" alt="${champName(t.cid)}"><span class="${t.full&&t.delta>=.0005?"pos":t.full&&t.delta<=-.0005?"neg":""}">${value}</span>
+            <img src="${champIcon(t.cid)}" alt=""><span class="answer-name">${esc(champName(t.cid))}<small>${rec?.play ? `${pct(1-rec.win/rec.play)} · ${rec.play.toLocaleString()} games` : "No matchup data"}</small></span><span class="${t.full&&t.delta>=.0005?"pos":t.full&&t.delta<=-.0005?"neg":""}">${value}</span>
           </button>`;
         }).join("")
         : `<span class="dim" style="font-size:12px">${allyLocked(a.role,slots[i].champ)?"Pick locked; unlock to compare replacements":"No legal replacement in the checked pool"}</span>`}
-      ${keepCurrent ? `<span class="dim" style="font-size:12px">Keep ${esc(champName(slots[i].champ))}: no checked replacement improves the estimate.</span>` : ""}
     </div>`);
   }
   if (!rows.length) return "";
   return `<div class="answers">
-    <div class="hint" style="margin:8px 0 2px">Best answers — ranked by full composition estimate when all five picks are set, otherwise by slot score. Checks all eligible picks in each unlocked slot. Hover for observed matchup WR and sample size; tap to lock a pick.</div>
+    <h3 id="answerHeading" tabindex="-1">Best answers</h3>
+    <div class="hint">Tap to lock a replacement. Values show the change in full composition estimate, or the pick score for an incomplete lineup.</div>
     ${rows.join("")}</div>`;
 }
 
@@ -2485,17 +1392,20 @@ function renderDraft() {
   };
   const anyGuess = enemy.length && [...enemyLaneMap().values()].some(a => !a.locked);
   el.innerHTML = `
-    <h2>Summoner's Rift
+    <div class="draft-head">
+      <h2>Summoner's Rift</h2>
       <span class="draft-state"><span class="live-dot" id="liveDot"></span><span id="liveMsg"></span></span>
-      <button class="btn toggle ${fearless ? "active" : ""}" id="fearlessBtn"
+      <div class="draft-actions">
+      <button class="btn toggle ${fearless ? "active" : ""}" id="fearlessBtn" aria-pressed="${fearless}"
         title="Fearless session: a finished flex game from the rolling past 6 hours whose five players and champs exactly match a current top-10 comp (general or No-repeats list) locks those champions out of suggestions until the game ages out.">Fearless</button>
-      <button class="btn toggle ${lockRoles ? "active" : ""}" id="roleLockBtn"
+      <button class="btn toggle ${lockRoles ? "active" : ""}" id="roleLockBtn" aria-pressed="${lockRoles}"
         title="We're playing these roles: bans and enemy picks only re-pick champions — nothing reshuffles who plays where. Drag a pin to reassign a role by hand.">Lock roles</button>
       ${manualBans.size || manualEnemy.size || allyLock.size
         ? `<button class="btn toggle" id="draftClear" title="Remove all manually entered bans, enemy picks, and pick locks">Clear</button>` : ""}
-    </h2>
-    <p class="hint" id="evaluationNotice">${esc(evaluationStatusText())}</p>
-    <div class="rift" id="riftMap"></div>
+      </div>
+    </div>
+    <div class="draft-entry">
+    <p class="hint" id="evaluationNotice" ${liveMode ? "" : "hidden"}>${esc(evaluationStatusText())}</p>
     <div class="draft-row">
       <span class="dlabel">Bans</span>
       ${bans.map(banChip).join("")}
@@ -2506,6 +1416,10 @@ function renderDraft() {
       <input class="dinput" id="enemyInput" list="champdl" aria-label="Add enemy pick" placeholder="add enemy pick…">
     </div>
     <p class="hint" id="draftInputNotice" role="status" hidden></p>
+    <button id="answerJump" type="button" hidden></button>
+    </div>
+    <div class="rift" id="riftMap"></div>
+    <div class="draft-guidance">
     ${fearless ? `<div class="draft-row">
       <span class="dlabel">Played</span>
       ${[...fearlessChamps].map(cid => `<span class="dchip dchip-fear"
@@ -2514,11 +1428,15 @@ function renderDraft() {
       </span>`).join("")
       || `<span class="hint" style="margin:0">no recommended comps replayed in the past 6 hours yet</span>`}
     </div>` : ""}
-    <div class="hint rift-hint" style="margin-bottom:var(--sp-2)">Tap a blue pin to lock that pick in — re-optimizing picks around it. Drag one onto another lane to swap roles.${anyGuess ? " Dashed enemy pins are lane guesses — tap one to lock its lane or remove it." : ""}</div>
+    <div class="hint rift-hint" style="margin-bottom:var(--sp-2)">Tap an ally pin to lock a pick or swap roles. You can also drag between lanes.${anyGuess ? " Dashed enemy pins are lane guesses — tap one to lock its lane or remove it." : ""}</div>
+    ${enemy.length && PROFILES ? "" : `<details class="sync-help"><summary>How to sync with League</summary>
+          <p class="hint">Run <code>python3 lcu_bridge.py</code> alongside the League client. The bridge collects evaluation data in the background.</p>
+        </details>`}
+    </div>
     ${enemy.length ? answersBlock() : ""}
     ${enemy.length && PROFILES
       ? `<div class="hint" style="margin:2px 0 6px">Their comp so far (${enemy.length}/5) — picks get matchup nudges vs whoever might lane against them:</div>` + profileHTML(enemy)
-      : `<div class="hint">Banned and enemy-picked champs drop out of candidates and the optimizer. Run <code>python3 lcu_bridge.py</code> next to the League client to sync this automatically.</div>`}
+      : ""}
   `;
   renderRift();
   updateLiveIndicator();
@@ -2552,11 +1470,15 @@ function renderDraft() {
     noteEvent(champName(cid) + " banned");
   });
   wire("#enemyInput", addManualEnemy);
-  el.querySelector("#fearlessBtn").addEventListener("click", toggleFearless);
+  el.querySelector("#fearlessBtn").addEventListener("click", () => {
+    toggleFearless();
+    $("#fearlessBtn")?.focus({ preventScroll: true });
+  });
   el.querySelector("#roleLockBtn").addEventListener("click", () => {
     lockRoles = !lockRoles;
     localStorage.setItem("lockRoles", lockRoles ? "1" : "0");
-    draftChanged();  // re-optimize under the new regime + repaint the toggle
+    draftChanged();
+    $("#roleLockBtn")?.focus({ preventScroll: true });
   });
   const clr = el.querySelector("#draftClear");
   if (clr) clr.addEventListener("click", () => {
@@ -2569,17 +1491,30 @@ function renderDraft() {
     winLog = [];  // the trend belonged to the draft that was just wiped
     noteEvent("draft cleared");
     draftChanged();
+    $("#banInput")?.focus({ preventScroll: true });
   });
   el.querySelectorAll("[data-remove]").forEach(b => b.addEventListener("click", () => {
     const [kind, cid] = b.dataset.remove.split(":");
     if (kind === "ban") manualBans.delete(+cid); else removeManualEnemy(+cid);
     noteEvent(champName(+cid) + (kind === "ban" ? " ban removed" : " pick removed"));
     draftChanged();
+    $(kind === "ban" ? "#banInput" : "#enemyInput")?.focus({ preventScroll: true });
   }));
   wireAnswers(el);
 }
 
 function wireAnswers(el) {
+  const jump = el.querySelector?.("#answerJump");
+  if (jump) {
+    const rows = el.querySelectorAll(".answer-row");
+    jump.hidden = !rows.length;
+    jump.textContent = rows.length === 1 ? rows[0].dataset.summary : `Review answers for ${rows.length} lanes`;
+    jump.onclick = () => {
+      const heading = $("#answerHeading");
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: "start" });
+    };
+  }
   el.querySelectorAll("[data-answer]").forEach(b => b.addEventListener("click", () => {
     const [i, cid] = b.dataset.answer.split(":").map(Number);
     autoSwapNote = null;
@@ -2591,6 +1526,7 @@ function wireAnswers(el) {
     candCache = {};  // a lock changes what the other four may pick
     if (activeTab === "assigned" || hadResults) switchTab(activeTab);
     renderDraft(); renderSlots(); renderScore();
+    el.querySelector?.(`[data-drag-slot="${i}"]`)?.focus({ preventScroll: true });
   }));
 }
 
@@ -2606,8 +1542,8 @@ function refreshAnswers() {
   tmp.innerHTML = answersBlock();
   if (tmp.firstElementChild) {
     cur.replaceWith(tmp.firstElementChild);
-    wireAnswers(el);
-  }
+  } else cur.remove();
+  wireAnswers(el);
 }
 
 function updateLiveIndicator() {
@@ -2619,7 +1555,7 @@ function updateLiveIndicator() {
   // nothing about whether anyone is still feeding it.
   const fresh = Date.now() - (liveDraft.ts || 0) < 80e3;
   const from = liveDraft.owner ? `live from ${liveDraft.owner}` : "live from client";
-  if (!liveMode) { dot.className = "live-dot"; msg.textContent = "manual entry (no live worker)"; }
+  if (!liveMode) { dot.className = "live-dot"; msg.textContent = "Manual entry"; }
   else if (wsUp && liveDraft.active && fresh) { dot.className = "live-dot on"; msg.textContent = from; }
   else if (wsUp && liveDraft.active) {
     dot.className = "live-dot"; msg.textContent = "bridge stopped — picks may be stale";
@@ -2687,14 +1623,14 @@ function renderRift() {
       : s.player ? " — not picked yet, tap to choose" : " — not picked yet";
     const ourTip = `${s.champ ? champName(s.champ) + " · " : ""}${ROLE_LABEL[role]}${who ? " · " + who : ""}${tail}`;
     const our = s.champ
-      ? `<div class="rpin ours${lockedHere ? " locked" : ""}${sup}" data-drag-slot="${i}" style="left:${ox}%;top:${oy}%" data-tip="${ourTip}">
+      ? `<button type="button" aria-label="${esc(ourTip)}" class="rpin ours${lockedHere ? " locked" : ""}${sup}" data-drag-slot="${i}" style="left:${ox}%;top:${oy}%" data-tip="${ourTip}">
           <img src="${champIcon(s.champ)}" alt="">
           ${lockedHere ? `<span class="rlock">${LOCK_ICON}</span>` : ""}
           <span class="rname">${champName(s.champ)}${who ? `<span class="rp">${who}</span>` : ""}</span>
-        </div>`
-      : `<div class="rpin rpin-empty ours${sup}" data-drag-slot="${i}" style="left:${ox}%;top:${oy}%" data-tip="${ourTip}">
+        </button>`
+      : `<button type="button" aria-label="${esc(ourTip)}" class="rpin rpin-empty ours${sup}" data-drag-slot="${i}" style="left:${ox}%;top:${oy}%" data-tip="${ourTip}">
           ${ROLE_ICON[role]}${who ? `<span class="rname"><span class="rp">${who}</span></span>` : ""}
-        </div>`;
+        </button>`;
     const [ex, ey] = RIFT_POS.enemy[role];
     const e = enemyByRole[role];
     const guess = e && !e.locked;
@@ -2739,6 +1675,11 @@ function renderRift() {
 function wireRiftDrag(m) {
   const anchors = ROLES.map(r => ({ r, x: RIFT_POS.ours[r][0], y: RIFT_POS.ours[r][1] }));
   m.querySelectorAll("[data-drag-slot]").forEach(pin => {
+    // A keyboard activation has no pointerup. Empty pins also need a click path.
+    pin.addEventListener("click", e => {
+      const i = +pin.dataset.dragSlot;
+      if (e.detail === 0 || !slots[i].player) openAllyPop(i);
+    });
     pin.addEventListener("pointerdown", e => {
       const src = +pin.dataset.dragSlot;
       if (e.button || (!slots[src].player && !slots[src].champ)) return;
@@ -2822,11 +1763,27 @@ function swapRoleSlots(src, target) {
 function riftPop(pinEl) {
   const pop = document.createElement("div");
   pop.className = "rift-pop";
+  pop.setAttribute("role", "group");
+  pop.setAttribute("aria-label", pinEl.getAttribute("aria-label"));
   const x = parseFloat(pinEl.style.left), y = parseFloat(pinEl.style.top);
   pop.style.left = x + "%";
   pop.style.top = y + "%";
   pop.style.transform = `translate(${x > 50 ? "calc(-100% + 17px)" : "-17px"}, ${y > 50 ? "calc(-100% - 26px)" : "26px"})`;
   return pop;
+}
+
+function showPinControls(map, pop, pin) {
+  map.appendChild(pop);
+  const bounds = pop.getBoundingClientRect();
+  const dx = Math.min(0, innerWidth - bounds.right - 12) + Math.max(0, 12 - bounds.left);
+  if (dx) pop.style.marginLeft = dx + "px";
+  pop.querySelector("button:not(:disabled), select")?.focus({ preventScroll: true });
+  pop.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  pop.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    pop.remove();
+    pin.focus({ preventScroll: true });
+  });
 }
 
 // Tapping one of our own pins (as opposed to dragging it, which swaps roles):
@@ -2854,23 +1811,34 @@ function openAllyPop(i) {
     : `<b>${who} · ${ROLE_LABEL[role]}</b>
        <span class="hint" style="margin:0">no pick yet</span>
        <button type="button" class="btn toggle" data-ally-edit>Choose champion</button>`;
-  m.appendChild(pop);
+  if (s.player) {
+    pop.insertAdjacentHTML("beforeend", `<select data-swap aria-label="Swap ${ROLE_LABEL[role]} with another role">
+      <option value="">Swap roles with…</option>
+      ${ROLES.map((r, index) => r === role ? "" : `<option value="${index}">${ROLE_LABEL[r]}</option>`).join("")}
+    </select>`);
+    pop.querySelector("[data-swap]").addEventListener("change", e => {
+      if (e.target.value === "") return;
+      const target = Number(e.target.value);
+      swapRoleSlots(i, target);
+      m.querySelector(`[data-drag-slot="${target}"]`)?.focus();
+    });
+  }
+  showPinControls(m, pop, pinEl);
   const lk = pop.querySelector("[data-ally-lock]");
   if (lk) lk.addEventListener("click", () => {
     if (locked) allyLock.delete(role); else allyLock.set(role, s.champ);
-    draftChanged();  // repaints the map, which disposes of this popover
+    draftChanged();
+    document.querySelector(`[data-drag-slot="${i}"]`)?.focus({ preventScroll: true });
   });
   pop.querySelector("[data-ally-edit]").addEventListener("click", () => {
     pop.remove();
-    const sel = document.querySelector(`#slots select[data-slot="${i}"][data-kind="champ"]`);
+    const field = s.player ? "champ" : "player";
+    const sel = document.querySelector(`#slots select[data-slot="${i}"][data-kind="${field}"]`);
     if (!sel) return;
-    sel.scrollIntoView({ block: "center", behavior: "smooth" });
-    sel.focus();
+    sel.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    sel.focus({ preventScroll: true });
   });
-  const close = ev => {
-    if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener("click", close); }
-  };
-  setTimeout(() => document.addEventListener("click", close), 0);
+
 }
 
 // The old enemy chip's controls, relocated onto the pin: lane lock (with the
@@ -2895,21 +1863,20 @@ function openRiftPop(cid, pinEl) {
       ${ROLES.map(r => `<option value="${r}" ${enemyRole.get(cid) === r ? "selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}
     </select>
     ${manualEnemy.has(cid) && !live ? `<button type="button" class="btn toggle" data-pop-remove>Remove pick</button>` : ""}`;
-  m.appendChild(pop);
+  showPinControls(m, pop, pinEl);
   pop.querySelector("[data-erole]").addEventListener("change", e => {
     setEnemyRole(cid, e.target.value);
     ensureEnemyCounters(cid);
     draftChanged();
+    document.querySelector(`[data-ecid="${cid}"]`)?.focus({ preventScroll: true });
   });
   const rm = pop.querySelector("[data-pop-remove]");
   if (rm) rm.addEventListener("click", () => {
     removeManualEnemy(cid);
     draftChanged();
+    $("#enemyInput")?.focus({ preventScroll: true });
   });
-  const close = ev => {
-    if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener("click", close); }
-  };
-  setTimeout(() => document.addEventListener("click", close), 0);
+
 }
 
 // A slotted champ just got banned or enemy-picked: swap in the best still-
@@ -3039,7 +2006,10 @@ function draftChanged(rerenderCard = true) {
   renderScore();
   // a live update can land while a data page is showing — the builder's tab
   // strip isn't rendered there, and the stale caches re-fill on return
-  if (page === "builder" && had[activeTab]) switchTab(activeTab);
+  if (page === "builder") {
+    if (had[activeTab]) switchTab(activeTab);
+    else renderTabs();
+  }
 }
 
 // Match a live teammate to one of our tracked players by Riot ID (case-
@@ -3282,7 +2252,10 @@ function toggleFearless() {
     localStorage.removeItem("fearlessEval");
   }
   const hb = $("#fearlessBtn2");
-  if (hb) hb.classList.toggle("active", fearless);
+  if (hb) {
+    hb.classList.toggle("active", fearless);
+    hb.setAttribute("aria-pressed", String(fearless));
+  }
   draftChanged();
 }
 
@@ -3293,6 +2266,7 @@ function setIncluded(rid, val) {
   included[rid] = val;
   const cb = document.querySelector(`[data-player="${CSS.escape(rid)}"]`);
   if (cb) cb.checked = val;
+  updateSquadCount();
 }
 
 // Slotting a player is an implicit opt-in: re-check them in the squad list
@@ -3307,6 +2281,7 @@ function ensureIncluded(rids) {
     if (cb) cb.checked = true;
   }
   if (changed) {
+    updateSquadCount();
     rankedTabs.overall = rankedTabs.worst = null;  // player pool changed — stale
     if (activeTab === "overall" || activeTab === "worst") switchTab(activeTab);
   }
@@ -3349,20 +2324,88 @@ function roleEligibilityControl(suffix) {
     aria-pressed="${allowUnprovenRoles}" title="Off by default. Picks need ${OWN_ROLE_VIABLE_GAMES}+ personal games in this role, or meta coverage with 100+ games and 10%+ role share. Enable to explore unsupported roles in both the picker and optimizer.">Allow unproven roles</button>`;
 }
 
+// Connect only the changed lanes. All picks and scores are already usable
+// when the light starts moving, and the path follows the rendered layout.
+function traceFormation(board, previous) {
+  if (!previous.length || prefersReducedMotion() || document.hidden) return;
+  const changed = Array.from(board.querySelectorAll(".filled")).filter(card =>
+    previous[Number(card.dataset.index)] !== card.dataset.pick);
+  if (!changed.length) return;
+  requestAnimationFrame(() => {
+    if (!changed[0].isConnected || prefersReducedMotion()) return;
+    const workspace = board.closest(".workspace");
+    const origin = workspace.getBoundingClientRect();
+    const stacked = innerWidth < 740;
+    if (stacked) changed.reverse();
+    const points = changed.map((card, i) => {
+      const rect = card.querySelector(".scene").getBoundingClientRect();
+      card.style.setProperty("--arrival", (i * 72) + "ms");
+      card.classList.add("arriving");
+      return [rect.left - origin.left + rect.width / 2, rect.top - origin.top + rect.height * .65];
+    });
+    const end = $("#lineupCount");
+    const dest = end.getBoundingClientRect();
+    const target = [dest.left - origin.left + dest.width / 2, dest.bottom - origin.top];
+    const time = 280 + points.length * 70;
+    const start = points[0];
+    let path = `M${start[0]},${start[1]}`;
+    for (const [i, point] of points.entries()) {
+      if (!i) continue;
+      const [x, y] = points[i - 1];
+      const bend = (i % 2 ? 1 : -1) * (stacked ? 16 : 26);
+      const midX = (point[0] + x) / 2 + (stacked ? bend : 0);
+      const midY = (point[1] + y) / 2 + (stacked ? 0 : bend);
+      path += ` Q${midX},${midY} ${point[0]},${point[1]}`;
+    }
+    const last = points.at(-1);
+    path += ` C${last[0]},${target[1]} ${target[0]},${last[1] - 24} ${target[0]},${target[1]}`;
+    workspace.querySelector(".formation-trace")?.remove();
+    const trail = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    trail.setAttribute("aria-hidden", "true");
+    trail.setAttribute("class", "formation-trace");
+    trail.style.setProperty("--flight", time + "ms");
+    trail.innerHTML = `<path d="${path}" pathLength="1" class="wake"/>
+      <path d="${path}" pathLength="1" class="filament"/>
+      <g class="spark">
+        <animateMotion dur="${time}ms" path="${path}" fill="freeze"/>
+        <path d="M0 -13 Q1 -2 11 0 Q1 2 0 13 Q-1 2 -11 0 Q-1 -2 0 -13" fill="#ffefc0"/>
+        <circle r="3.5" fill="white"/>
+      </g>`;
+    workspace.appendChild(trail);
+    end.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.12)", color: "var(--gold)" }, { transform: "scale(1)" }],
+      { duration: 260, delay: time - 65, easing: "ease-out" });
+    setTimeout(() => {
+      trail.remove();
+      for (const card of changed) card.classList.remove("arriving");
+    }, time + 250);
+  });
+}
+
+
 function renderSlots() {
   if (!$("#slots")) return;  // a data page is showing — the board isn't rendered
+  const previous = Array.from(document.querySelectorAll("#slots .slot"), card => card.dataset.pick);
+  const focused = document.activeElement;
+  const activeField = focused?.matches?.("#slots select") ? focused.dataset : null;
+  const expanded = new Set();
+  document.querySelectorAll(".pick-detail[open]").forEach(detail => {
+    const select = detail.closest(".slot").querySelector('[data-kind="champ"]');
+    expanded.add(select.dataset.slot + ":" + select.value);
+  });
   $("#slots").innerHTML = ROLES.map((role, i) => {
     const s = slots[i];
     const playerOpts = D.players.map(p =>
-      `<option value="${p.riotId}" ${s.player === p.riotId ? "selected" : ""}>${p.riotId.split("#")[0]}</option>`).join("");
-    let champOpts = "", stat = "";
+      `<option value="${esc(p.riotId)}" ${s.player === p.riotId ? "selected" : ""}>${esc(p.riotId.split("#")[0])}</option>`).join("");
+    let champOpts = "", stat = "", record = "", retained = false;
+    const collision = slots.some((other, index) => index !== i &&
+      ((s.player && other.player === s.player) || (s.champ && other.champ === s.champ)));
     let comfortLine = "";
     if (s.player) {
       const share = playerRoleShare(s.player, role);
       comfortLine = `<div class="cstat dim" style="margin-bottom:6px">plays ${ROLE_LABEL[role].toLowerCase()} ${pct(share)} of games</div>`;
       const p = D.players.find(p => p.riotId === s.player);
       const eligible=candidates(s.player,role);
-      const retained=s.champ&&!eligible.includes(s.champ);
+      retained = s.champ && !eligible.includes(s.champ);
       const cands=retained?[s.champ,...eligible]:eligible;
       if(!eligible.length&&!s.champ)
         comfortLine+=`<div class="cstat dim" style="margin-bottom:6px">no champs meet the role-evidence, mastery and games-in-role filters</div>`;
@@ -3380,6 +2423,10 @@ function renderSlots() {
         // Show the role sample used by the filter even when strict scoring is off.
         // Off-role evidence still contributes at the scoring model's lower weight.
         const allRec = e ? `${e.wins}W ${e.games - e.wins}L (${pct(e.wins / e.games)})` : null;
+        const lane = e?.roles?.[role];
+        record = lane?.games
+          ? `${lane.wins}W ${lane.games - lane.wins}L · ${pct(lane.wins / lane.games)}`
+          : "No games in role";
         if (!e) stat = `<span class="dim">no ranked games</span>`;
         else {
           const rr = e.roles[role] || { games: 0, wins: 0 };
@@ -3430,7 +2477,7 @@ function renderSlots() {
             }
           }
         }
-        stat += `<br><span class="scorechip">score ${scoreText(slotScore(s.player, s.champ, role))}</span>`;
+
         stat += evidenceHTML(pickEvidence(s.player,s.champ,role));
       }
     }
@@ -3439,24 +2486,40 @@ function renderSlots() {
     const fromClient = liveLocked(role, s.champ);
     const isLocked = allyLock.has(role) || fromClient;
     const lockBtn = draftMode && s.champ
-      ? `<button type="button" class="btn toggle picklock${isLocked ? " active" : ""}" data-lockslot="${i}"
+      ? `<button type="button" class="btn toggle picklock${isLocked ? " active" : ""}" data-lockslot="${i}" aria-pressed="${isLocked}"
           ${fromClient ? "disabled" : ""}
           title="${fromClient
             ? "Locked in the League client — the live sync owns this pick"
             : "A locked pick survives re-optimization: bans and enemy picks re-pick around it instead of replacing it"}"
           >${isLocked ? LOCK_ICON + (fromClient ? " Locked (client)" : " Locked in") : "Lock this pick"}</button>`
       : "";
-    return `<div class="slot ${s.champ ? "filled" : ""}${isLocked ? " locked" : ""}">
-      <h3>${ROLE_ICON[role]}${ROLE_LABEL[role]}</h3>
-      <select data-slot="${i}" data-kind="player" aria-label="${ROLE_LABEL[role]} player"><option value="">— player —</option>${playerOpts}</select>
-      ${comfortLine}
-      <select data-slot="${i}" data-kind="champ" aria-label="${ROLE_LABEL[role]} champion" ${s.player ? "" : "disabled"}><option value="">— champion —</option>${champOpts}</select>
+    const slug = s.champ && D.champions[s.champ]?.slug;
+    const art = slug ? `<img class="portrait" alt="" src="https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${encodeURIComponent(slug)}_0.jpg"
+      data-fallback="${champIcon(s.champ)}">` : "";
+    const alert = s.champ && draftUnavailable(s.champ) ? "Unavailable"
+      : retained ? "Outside filters" : stat.includes('class="banned-note"') ? "Check pick" : "";
+    const selectedName = s.player ? s.player.split("#")[0] : "Player";
+    const score = s.champ && s.player ? (slotScore(s.player, s.champ, role) * 100).toFixed(1) : "";
+    return `<section data-index="${i}" data-pick="${esc(s.player)}|${s.champ}" class="slot ${s.champ ? "filled" : ""}${isLocked ? " locked" : ""}${collision ? " conflict" : ""}" style="--lane:${i * 25}%">
+      <div class="scene">
+        ${art}
+        <h3>${ROLE_ICON[role]}<span>${ROLE_LABEL[role]}</span></h3>
+        ${score ? `<span class="pick-score" aria-label="Pick score ${score} out of 100">${score}</span>` : ""}
+      </div>
+      <div class="pick-fields">
+        <label class="field"><span aria-hidden="true">${esc(selectedName)}</span>
+          <select data-slot="${i}" data-kind="player" aria-label="${ROLE_LABEL[role]} player"><option value="">Player</option>${playerOpts}</select>
+        </label>
+        <label class="field"><span aria-hidden="true">${s.champ ? esc(champName(s.champ)) : "Champion"}</span>
+          <select data-slot="${i}" data-kind="champ" aria-label="${ROLE_LABEL[role]} champion" ${s.player ? "" : "disabled"}><option value="">Champion</option>${champOpts}</select>
+        </label>
+      </div>
       ${lockBtn}
-      ${s.champ
-        ? `<div class="portrait-wrap"><img class="portrait" src="${champIcon(s.champ)}" alt="${champName(s.champ)}" title="${champName(s.champ)}"></div>`
-        : `<div class="portrait-empty">?</div>`}
-      <div class="cstat">${stat}</div>
-    </div>`;
+      ${s.champ ? `<details class="pick-detail" ${expanded.has(i + ":" + s.champ) ? "open" : ""}>
+        <summary aria-label="${ROLE_LABEL[role]} record, ${alert} ${record}. Show pick evidence"><span>${alert ? `<b class="banned-note">${alert} · </b>` : ""}${record}</span><span class="caret" aria-hidden="true"></span></summary>
+        <div class="cstat">${comfortLine}${stat}</div>
+      </details>` : comfortLine}
+    </section>`;
   }).join("");
   document.querySelectorAll("#slots select").forEach(sel => sel.addEventListener("change", e => {
     autoSwapNote = null;  // the user is steering again
@@ -3486,8 +2549,12 @@ function renderSlots() {
     if (allyLock.has(role)) allyLock.delete(role);
     else if (slots[i].champ != null) allyLock.set(role, slots[i].champ);
     draftChanged();
+    document.querySelector(`[data-lockslot="${i}"]`)?.focus({ preventScroll: true });
   }));
-  // the map mirrors the board — slot edits reach here without renderDraft
+  if (activeField)
+    document.querySelector(`#slots select[data-slot="${activeField.slot}"][data-kind="${activeField.kind}"]`)?.focus({ preventScroll: true });
+  traceFormation($("#slots"), previous);
+  // The map mirrors the board — slot edits reach here without renderDraft
   renderRift();
 }
 
@@ -3499,10 +2566,10 @@ function setHero(total) {
   heroShown = total;
   if (heroAnim) { cancelAnimationFrame(heroAnim); heroAnim = null; }
   el.classList.remove("up", "down");
-  if (prev == null || Math.abs(total - prev) < 0.0005) { el.textContent = scoreText(total); return; }
+  if (prev == null || Math.abs(total - prev) < 0.0005 || prefersReducedMotion()) { el.textContent = scoreText(total); return; }
   void el.offsetWidth;  // restart the flash even if the class was just removed
   el.classList.add(total > prev ? "up" : "down");
-  const t0 = performance.now(), dur = 600;
+  const t0 = performance.now(), dur = 260;
   const step = now => {
     const k = Math.min(1, (now - t0) / dur);
     const e = 1 - Math.pow(1 - k, 3);
@@ -3543,6 +2610,20 @@ function renderScore() {
     && new Set(assign.map(a => a.player)).size === 5
     && new Set(assign.map(a => a.champ)).size === 5;
   const verdictEl = $("#verdict");
+  const count = $("#lineupCount");
+  const notice = $("#lineupNotice");
+  const picks = assign.filter(a => a.champ).length;
+  count.textContent = picks + " / 5 picks";
+  const duplicate = key => assign.find((a, i) => a[key] && assign.some((other, j) => j < i && a[key] === other[key]));
+  const repeatedPlayer = duplicate("player"), repeatedChampion = duplicate("champ");
+  notice.textContent = repeatedPlayer ? `${repeatedPlayer.player.split("#")[0]} is in two roles. Choose a different player.`
+    : repeatedChampion ? `${champName(repeatedChampion.champ)} is in two roles. Choose a different champion.` : "";
+  notice.hidden = !notice.textContent;
+  $(".insights").classList.toggle("pending", !ready);
+  count.classList.toggle("scored", ready);
+  $("#scoreMethod").hidden = !ready;
+  $("#optChamps").disabled = !assign.every(a => a.player) || !!repeatedPlayer;
+  $("#optChamps").title = $("#optChamps").disabled ? "Assign five different players to keep their roles" : "Keep all five roles and optimize their champions";
   const trendEl = $("#winTrend");
   trendEl.hidden = !(draftMode && winLog.length >= 2);
   if (!trendEl.hidden) trendEl.innerHTML = trendSVG();
@@ -3554,7 +2635,9 @@ function renderScore() {
     verdictEl.hidden = true;
     $("#gradeScope").hidden = true;
     $("#scoreEvidence").hidden = true;
-    $("#breakdown").textContent = "Fill all five slots (distinct players and champions).";
+    $("#breakdown").textContent = notice.textContent || (picks
+      ? `Pick ${5 - picks} more champion${picks === 4 ? "" : "s"} to score your lineup.`
+      : "Optimize the squad or assign five players and champions.");
     return;
   }
   const sc = compScore(assign);
@@ -3562,6 +2645,8 @@ function renderScore() {
   const cause = lastDraftEvent;
   lastDraftEvent = null;
   setHero(sc.total);
+  count.textContent = "Score " + scoreText(sc.total);
+  announce("Composition score " + scoreText(sc.total));
   const dEl = $("#heroDelta");
   if (prevTotal != null && Math.abs(sc.total - prevTotal) >= 0.0005) {
     const d = sc.total - prevTotal;
@@ -3591,11 +2676,14 @@ function renderScore() {
   verdictEl.className = "verdict" + (v.cls ? " " + v.cls : "");
   const gradeScope=$("#gradeScope"), scoreEvidence=$("#scoreEvidence");
   gradeScope.hidden=!!dead.length;scoreEvidence.hidden=!!dead.length;
+  $("#averageScore").textContent = scoreText(sc.ind);
+  $("#scoreScope").hidden = !!dead.length;
   if(!dead.length) {
     const bestSwap=v.status==="improvement"?v.alternatives[0]:null;
     gradeScope.textContent=(bestSwap?`Best checked swap: ${champName(bestSwap.cid)} at ${ROLE_LABEL[bestSwap.role]}. `:"")
-      +`${v.checkedAlternatives} legal single swaps checked. ${v.scope}`;
-    scoreEvidence.textContent=`Evidence: ${v.evidence.label}. Sample size is separate from the comparison grade.`;
+      +`${v.checkedAlternatives} legal single swaps checked for the same players and roles.`;
+    $("#scoreScope").textContent = v.scope;
+    scoreEvidence.textContent = `${v.evidence.label} · smallest sample ${v.evidence.minRoleGames} game${v.evidence.minRoleGames === 1 ? "" : "s"}.`;
   }
   // Hard-counter prompts: flag the matchup and let the player decide — never
   // swap their pick out from under them over a counter alone.
@@ -3614,14 +2702,7 @@ function renderScore() {
     </div>`).join("") +
     (autoSwapNote
       ? `<b style="color:var(--warning)">${autoSwapNote}</b><br>`
-      : "") +
-    `Average slot score: <b>${scoreText(sc.ind)}</b><span class="info" tabindex="0">i<span class="tip">` +
-    `Average of the five slot scores: each player's win rate on their champion in that role ` +
-    `(shrunk toward the champ's current-patch meta WR), plus sample-shrunk role comfort, ` +
-    `minus off-role penalties, plus known draft matchup residuals.</span></span><br>` +
-    `Shared-win synergy: <b>not added to score</b><span class="info" tabindex="0">i<span class="tip">`+
-    `Shared wins already contribute to individual records. Adding champion-pair and player-pair bonuses `+
-    `would count those same team results again. Pair statistics remain historical context only.</span></span>`;
+      : "");
   document.querySelectorAll("[data-cswap]").forEach(b => b.addEventListener("click", () => {
     counterAvoid.add(+b.dataset.cswap);
     noteEvent("drafting around " + champName(+b.dataset.cswap));
@@ -3778,15 +2859,18 @@ function renderBanPane() {
         <div class="ban-record"><b>${wins * 10 < games * 3 && rate === "30.0%" ? "&lt;30.0%" : rate}</b>
           ${lowDamage ? `<small>${Math.round(lowDamage.actual)} DPM · role average ${Math.round(lowDamage.average)}</small>` : ""}<small>${wins}W · ${games - wins}L · ${games} games</small></div></li>`;
     }).join("");
-    return `<section class="ban-file"><h3>${avatar(player.riotId)}${esc(player.riotId)}
-      <span class="ban-stamp" aria-hidden="true">Benched</span></h3><ul>${rows}</ul></section>`;
+    return `<section class="ban-file"><h3>${avatar(player.riotId)}<span>${esc(player.riotId.split("#")[0])}<small>${player.riotId.includes("#") ? "#" + esc(player.riotId.split("#")[1]) : ""}</small></span>
+      <span class="ban-count">${entries.length} ${entries.length === 1 ? "pick" : "picks"}</span></h3><ul>${rows}</ul></section>`;
   }).join("");
 
   $("#ranked").innerHTML = `<div class="ban-toolbar">
-    <p>Ranked flex · <b>5+ games</b>. Under <b>30% wins</b>${banDpmEnabled ? ` or under <b>70% of average DPM</b> for the champion and role. Above <b>55% wins</b> excuses low damage.
-      Tank champions, support champions and support-role games are exempt from the damage rule. Averages use opponents in tracked five-stack games.
-      ${banByRole ? "" : "Across roles, averages are weighted by your time in each comparable role."}` : "."}</p>
-    <label><input id="banDpmToggle" type="checkbox" ${banDpmEnabled ? "checked" : ""}> Include low-DPM bans</label>
+    <div class="ban-rules"><p>Ranked Flex · <b>5+ games</b> · Under <b>30% wins</b>${banDpmEnabled ? " or low damage" : ""}</p>
+      <p class="hint">The list includes team notes. These records don’t exclude champions from the optimizer.</p>
+      <label><input id="banDpmToggle" type="checkbox" ${banDpmEnabled ? "checked" : ""}> Include low-DPM bans</label>
+      ${banDpmEnabled ? `<details><summary>How damage is compared</summary>
+        <p>Under 70% of average damage per minute for the champion and role qualifies, unless win rate exceeds 55%. Tanks, support champions and support-role games are exempt. Averages use opponents in tracked five-stack games.
+        ${banByRole ? "" : "Across roles, averages are weighted by your time in each comparable role."}</p></details>` : ""}
+    </div>
     <div class="tabs" role="group" aria-label="Champion records by role">
       <button type="button" data-ban-mode="all" aria-pressed="${!banByRole}" class="${banByRole ? "" : "active"}">All roles</button>
       <button type="button" data-ban-mode="role" aria-pressed="${banByRole}" class="${banByRole ? "active" : ""}">By role</button>
@@ -3815,6 +2899,7 @@ function renderBanPane() {
 // #ranked container; everything is derived from D at render time, so the
 // flex-only view and refreshes need no extra invalidation.
 let profilePlayer = null;
+let pfExpanded = false;
 
 // Champions-table sort: dir 0 is the dataset's own order (games, high→low);
 // clicking a header cycles high→low → low→high → default. Rows without the
@@ -3857,14 +2942,40 @@ function rankLine(p) {
   return out.join("<br>") || `<span class="dim">no rank data</span>`;
 }
 
+// Keep identity columns visible and hint only when there are more stats to pan to.
+let tableObserver;
+function prepareRecordTables() {
+  if (typeof ResizeObserver === "undefined") return;
+  tableObserver?.disconnect();
+  const update = el => {
+    const extra = el.scrollWidth - el.clientWidth;
+    el.classList.toggle("scrollable", extra > 1);
+    el.classList.toggle("more-right", el.scrollLeft + 1 < extra);
+  };
+  // The hint itself changes the scroller's height. Apply changes after the
+  // current resize delivery so WebKit never receives a recursive resize.
+  tableObserver = new ResizeObserver(entries => requestAnimationFrame(() => {
+    for (const { target } of entries) if (target.isConnected) update(target);
+  }));
+  document.querySelectorAll(".records .pf-sec").forEach(el => {
+    update(el);
+    tableObserver.observe(el);
+    el.addEventListener("scroll", () => update(el), { passive: true });
+  });
+}
+
 function renderProfilePane() {
+  if (!D.players.length) {
+    $("#ranked").innerHTML = '<div class="empty" role="status">No player profiles are available for this snapshot.</div>';
+    return;
+  }
   if (!profilePlayer || !D.players.some(p => p.riotId === profilePlayer))
     profilePlayer = D.players[0].riotId;
   const p = D.players.find(x => x.riotId === profilePlayer);
   const [name, tag] = p.riotId.split("#");
 
-  const chips = D.players.map(x => `<button type="button" class="pf-chip ${x.riotId === profilePlayer ? "active" : ""}" data-pf="${x.riotId}">
-      ${avatar(x.riotId)}${x.riotId.split("#")[0]}</button>`).join("");
+  const chips = D.players.map(x => `<button type="button" class="pf-chip ${x.riotId === profilePlayer ? "active" : ""}" data-pf="${esc(x.riotId)}" aria-pressed="${x.riotId === profilePlayer}">
+      ${avatar(x.riotId)}${esc(x.riotId.split("#")[0])}</button>`).join("");
 
   // Solo/flex bars show Riot's current-season ladder record (league-v4) —
   // the same numbers the client shows — so they agree with the rank line.
@@ -3879,7 +2990,7 @@ function renderProfilePane() {
         ? `Riot's current-season ${QUEUE_NAME[qid] || ""} record — the same numbers the client shows`
         : `Record across the ${s.games} games tracked in this ranked season (no season rank entry for this queue)`;
       return `<div class="pf-qrow" title="${tip}">
-        <span class="qname">${QUEUE_NAME[qid] || "Queue " + qid}</span>
+        <span class="qname">${QUEUE_NAME[qid] || "Queue " + qid}<small>${seasonal ? "Season" : "Tracked"}</small></span>
         <b>${pct(rec.wins / rec.games)}</b><div class="wr-bar"><div style="width:${rec.wins / rec.games * 100}%"></div></div>
         <span>${rec.wins}W ${rec.games - rec.wins}L</span></div>`;
     }).join("");
@@ -3897,7 +3008,7 @@ function renderProfilePane() {
   const roleRows = ROLES.map(r => {
     const share = playerRoleShare(p.riotId, r);
     const rd = roleDmg[r];
-    return `<div class="prow"><span class="plabel">${ROLE_LABEL[r]}</span>
+    return `<div class="prow"><span class="plabel">${ROLE_ICON[r]}${ROLE_LABEL[r]}</span>
       <span class="pmeter"><div style="width:${share * 100}%"></div></span>
       ${rd && rd.dsecs ? `<span class="pdpm" title="damage to champions per minute as ${ROLE_LABEL[r]}">${Math.round(rd.dmg / (rd.dsecs / 60))} dpm</span>` : `<span class="pdpm"></span>`}
       <span class="pstatus">${Math.round(share * 100)}%</span></div>`;
@@ -3926,17 +3037,15 @@ function renderProfilePane() {
         : (vb - va) * pfSort.dir;
     });
   }
-  const metaInfo = `<span class="info" tabindex="0">i<span class="tip">
-    The champ's current-patch win rate across the whole meta — everyone piloting it at the
-    group's tier and region (all roles combined), from OP.GG. The baseline to judge the
-    player's own Win rate column against, and the prior the optimizer shrinks small
-    personal samples toward.</span></span>`;
+  const metaInfo = `<details class="pf-glossary"><summary>Reading the stats</summary>
+    <p>Each champion’s icon shows their most played role for this player. KDA shows kills, deaths and assists per game, followed by their ratio. CS/m is minions and monsters killed per minute. DPM is damage to champions per minute.</p>
+    <p>Meta WR is the OP.GG win rate across all roles in the current patch, tier and region. The optimizer uses role-specific data when available.</p></details>`;
   const champHead = [["champ", "Champ"], ["games", "Games"], ["wr", "Win rate"],
     ["kda", "KDA"], ["csm", "CS/m"], ["dpm", "DPM"], ["meta", "Meta WR"]].map(([k, label]) =>
     `<th class="sortable${pfSort.key === k && pfSort.dir ? " sorted" : ""}" data-sort="${k}"
       aria-sort="${pfSort.key === k && pfSort.dir ? ((k === "champ") === (pfSort.dir === 1) ? "ascending" : "descending") : "none"}"
-      title="Click to sort"><button type="button" class="table-action" data-sort-button="${k}" aria-label="Sort by ${label}">${label}${pfSort.key === k && pfSort.dir ? (pfSort.dir === 1 ? " ▼" : " ▲") : ""}</button>${k === "meta" ? metaInfo : ""}</th>`).join("");
-  const champRows = champs.slice(0, 10).map(e => {
+      scope="col"><button type="button" class="table-action" data-sort-button="${k}" aria-label="Sort by ${label}">${label}${pfSort.key === k && pfSort.dir ? ((k === "champ") === (pfSort.dir === 1) ? " ▲" : " ▼") : ""}</button></th>`).join("");
+  const champRows = champs.slice(0, pfExpanded ? champs.length : 10).map(e => {
     const wr = e.wins / e.games;
     const role = mainRole(e);
     const mw = metaOf(e);
@@ -3944,7 +3053,7 @@ function renderProfilePane() {
       ? `<span title="current-patch meta win rate, all roles">${pct(mw)}</span>`
       : `<span class="dim">—</span>`;
     return `<tr>
-      <td><span class="pf-champ"><img src="${champIcon(e.championId)}" alt="">${champName(e.championId)}${role && ROLE_ICON[role] ? ROLE_ICON[role] : ""}</span></td>
+      <td><span class="pf-champ"><img src="${champIcon(e.championId)}" alt="">${esc(champName(e.championId))}${role && ROLE_ICON[role] ? `<span title="${ROLE_LABEL[role]}">${ROLE_ICON[role]}<span class="visually-hidden">${ROLE_LABEL[role]}</span></span>` : ""}</span></td>
       <td>${e.games}g</td>
       <td><div class="wr-cell"><b>${pct(wr)}</b><div class="wr-bar"><div style="width:${wr * 100}%"></div></div></div></td>
       <td>${kdaHTML(e)}</td>
@@ -3971,18 +3080,18 @@ function renderProfilePane() {
       }
       const d = wr - 0.5;
       return `<div class="pf-duo">${avatar(partner)}
-        <span class="who"><b>${partner.split("#")[0]}</b><span>${s.games} games together${combo ? " · best as " + combo : ""}</span></span>
+        <span class="who"><b>${esc(partner.split("#")[0])}</b><span>${s.games} together${combo ? " · " + combo : ""}</span></span>
         <b>${pct(wr)}</b>
-        <span class="syn-chip ${d >= 0 ? "pos" : "neg"}">${d >= 0 ? "▲ +" : "▼ "}${(d * 100).toFixed(1)} pts</span>
+        <span class="syn-chip ${d >= 0 ? "pos" : "neg"}" title="Percentage points above or below 50% wins">${d >= 0 ? "▲ +" : "▼ "}${(d * 100).toFixed(1)} pts</span>
       </div>`;
     }).join("") || `<div class="hint">no shared games recorded</div>`;
 
   const recentRows = (p.recent || []).map(g => `<div class="pf-mrow ${g.win ? "win" : "loss"}">
       <span class="res">${g.win ? "W" : "L"}</span>
       <img src="${champIcon(g.champ)}" alt="">
-      <span class="mname">${champName(g.champ)}${ROLE_ICON[g.role] || ""}</span>
+      <span class="mname">${esc(champName(g.champ))}${ROLE_ICON[g.role] || ""}<span class="visually-hidden">${ROLE_LABEL[g.role] || ""}</span></span>
       ${kdaHTML({ k: g.k, d: g.d, a: g.a, kg: 1 })}
-      <span class="dim">${g.secs ? (g.cs / (g.secs / 60)).toFixed(1) + " cs/m · " : ""}${g.dmg && g.secs ? Math.round(g.dmg / (g.secs / 60)) + " dpm · " : ""}${Math.round(g.secs / 60)}min · ${QUEUE_NAME[g.q] || QUEUE_NAME[String(g.q)] || "q" + g.q}</span>
+      <span class="dim game-details">${g.secs ? (g.cs / (g.secs / 60)).toFixed(1) + " cs/m · " : ""}${g.dmg && g.secs ? Math.round(g.dmg / (g.secs / 60)) + " dpm · " : ""}${Math.round(g.secs / 60)}min · ${QUEUE_NAME[g.q] || QUEUE_NAME[String(g.q)] || "q" + g.q}</span>
       <span class="when">${timeAgo(g.ts)}</span>
     </div>`).join("");
 
@@ -3993,47 +3102,69 @@ function renderProfilePane() {
   const dpmLine = tDsecs
     ? `<div class="pf-rankline" title="Damage to champions per minute, averaged over every tracked game${flexOnly ? " (flex only)" : ""}">Damage/min: <b>${Math.round(tDmg / (tDsecs / 60))}</b></div>`
     : "";
+  const queueScope = flexOnly ? "Flex only" : "All tracked queues";
   $("#ranked").innerHTML = `
-    <div class="pf-switch">${chips}</div>
+    <div class="pf-switch pf-roster" role="group" aria-label="Choose a player">${chips}</div>
+    <label class="pf-mobile">Player <select id="pfMobile">${D.players.map(x =>
+      `<option value="${esc(x.riotId)}"${x.riotId === profilePlayer ? " selected" : ""}>${esc(x.riotId)}</option>`).join("")}</select></label>
     <div class="pf-head">
-      ${avatar(p.riotId)}
-      <div>
-        <div class="pf-name">${name} <span class="tag">#${tag || ""}</span></div>
-        <div class="pf-rankline">${rankLine(p)}</div>
-        ${dpmLine}
-      </div>
-      <div class="pf-queues">${queues || `<span class="hint">no ranked games</span>`}</div>
+      <div class="pf-identity">${avatar(p.riotId)}<div>
+        <h3 class="pf-name">${esc(name)} <span class="tag">${tag ? "#" + esc(tag) : ""}</span></h3>
+        <div class="pf-rankline">${rankLine(p)}</div>${dpmLine}
+      </div></div>
+      <div class="pf-queues">${queues || `<span class="hint">No ranked games</span>`}</div>
+      <section class="pf-roles"><h3 class="records-label">Role distribution</h3>${roleRows}</section>
     </div>
     <div class="pf-grid">
-      <div class="pf-sec">
-        <h4>Champions${flexOnly ? " (flex only)" : ""}</h4>
-        <table>
-          <tr>${champHead}</tr>
-          ${champRows}
-        </table>
-        ${moreChamps ? `<div class="hint" style="margin-top:6px">+ ${moreChamps} more champs with games</div>` : ""}
-      </div>
-      <div>
-        <div class="pf-sec" style="margin-bottom:var(--sp-4)"><h4>Role distribution</h4>${roleRows}</div>
-        <div class="pf-sec"><h4>Plays with</h4>${duos}</div>
-      </div>
+      <section class="pf-champs">
+        <div class="records-row"><h3 class="records-label">Champions</h3><span class="hint">${queueScope}</span></div>
+        <div class="pf-sec" role="region" tabindex="0" aria-label="Champion records for ${esc(name)}">
+          <table><thead><tr>${champHead}</tr></thead>
+            <tbody>${champRows || '<tr><td colspan="7">No champion games in this queue.</td></tr>'}</tbody>
+          </table>
+        </div>
+        <div class="pf-foot">${moreChamps ? `<button type="button" class="pf-expand" aria-expanded="${pfExpanded}">${pfExpanded ? "Show top 10" : "Show all " + p.champions.length + " champions"}</button>` : ""}${metaInfo}</div>
+      </section>
+      <section class="pf-partners">
+        <div class="records-row"><h3 class="records-label">Plays with</h3><span class="hint">Win rate · vs 50%</span></div>
+        ${duos}
+        <p class="hint">Role pairs show the most games played together.</p>
+      </section>
     </div>
-    <div class="pf-sec" style="margin-top:var(--sp-5)">
-      <h4>Recent games${flexOnly ? " (flex only)" : ""}</h4>
-      ${recentRows || `<div class="hint">No recent-game feed in this dataset yet — it arrives with the next data refresh.</div>`}
-    </div>`;
+    <section class="pf-recent">
+      <div class="records-row"><h3 class="records-label">Recent games</h3><span class="hint">${queueScope}</span></div>
+      ${recentRows || `<div class="hint">No recent games in this snapshot. Check again after a refresh.</div>`}
+    </section>`;
+  prepareRecordTables();
   document.querySelectorAll("[data-pf]").forEach(b => b.addEventListener("click", () => {
     profilePlayer = b.dataset.pf;
+    pfExpanded = false;
     renderProfilePane();
+    document.querySelector(".pf-roster .active")?.focus();
   }));
+  $("#pfMobile")?.addEventListener("change", e => {
+    profilePlayer = e.target.value;
+    pfExpanded = false;
+    renderProfilePane();
+    $("#pfMobile")?.focus();
+  });
+  $(".pf-expand")?.addEventListener("click", () => {
+    pfExpanded = !pfExpanded;
+    renderProfilePane();
+    const target = pfExpanded ? $(".pf-champs tbody tr:nth-child(11)") : $(".pf-expand");
+    if (pfExpanded && target) target.tabIndex = -1;
+    target?.focus();
+  });
   document.querySelectorAll("[data-sort]").forEach(th => th.addEventListener("click", e => {
     if (e.target.closest(".info")) return;  // reading the bubble isn't a sort
     const k = th.dataset.sort;
+    const left = th.closest(".pf-sec").scrollLeft;
     pfSort = pfSort.key === k
       ? { key: k, dir: pfSort.dir === 1 ? -1 : pfSort.dir === -1 ? 0 : 1 }
       : { key: k, dir: 1 };
     renderProfilePane();
-    document.querySelector(`[data-sort-button="${k}"]`)?.focus();
+    $(".pf-champs .pf-sec").scrollLeft = left;
+    document.querySelector(`[data-sort-button="${k}"]`)?.focus({preventScroll:true});
   }));
 }
 
@@ -4064,19 +3195,20 @@ function mhScoreboard(g) {
   const maxDmg = Math.max(1, ...g.us.concat(g.them).map(r => r.dmg || 0));
   const mins = Math.max(1, g.secs / 60);
   const line = r => `<tr>
-    <td><span class="pf-champ"><img src="${champIcon(r.champ)}" alt="">${r.rid
+    <td><span class="pf-champ"><img src="${champIcon(r.champ)}" alt=""><span class="mh-identity">${r.rid
       ? `<b>${esc(r.rid.split("#")[0])}</b>`
-      : `<span class="dim">${esc(r.name || "?")}</span>`}${ROLE_ICON[r.role] || ""}</span></td>
+      : `<span class="dim">${esc(r.name || "?")}</span>`}
+      <small>${esc(champName(r.champ))}${ROLE_LABEL[r.role] ? " · " + ROLE_LABEL[r.role] : ""}</small></span>${ROLE_ICON[r.role] || ""}</span></td>
     <td>${kdaHTML({ k: r.k, d: r.d, a: r.a, kg: 1 })}</td>
     <td><div class="wr-cell"><span>${((r.dmg || 0) / 1000).toFixed(1)}k <span class="dim">(${Math.round((r.dmg || 0) / mins)})</span></span><div class="wr-bar"><div style="width:${(r.dmg || 0) / maxDmg * 100}%"></div></div></div></td>
     <td>${((r.gold || 0) / 1000).toFixed(1)}k</td>
     <td>${r.cs} <span class="dim">(${(r.cs / mins).toFixed(1)})</span></td>
   </tr>`;
-  const head = (label, won) => `<tr><th class="mh-side ${won ? "win" : "loss"}">${label} — ${won ? "Victory" : "Defeat"}</th>
-    <th>KDA</th><th title="damage to champions — total (per minute)">Damage (dmg/m)</th><th>Gold</th><th>CS</th></tr>`;
-  return `<div class="mh-detail pf-sec"><table>
-    ${head("Us", g.win)}${byLane(g.us).map(line).join("")}
-    ${head("Them", !g.win)}${byLane(g.them).map(line).join("")}
+  const head = (label, won) => `<tr><th class="mh-side ${won ? "win" : "loss"}" scope="col">${label} · ${g.secs < REMAKE_SECS ? "Remake" : won ? "Victory" : "Defeat"}</th>
+    <th scope="col">KDA</th><th scope="col" title="Total damage to champions and damage per minute">Damage (DPM)</th><th scope="col">Gold</th><th scope="col">CS (CS/min)</th></tr>`;
+  return `<div class="mh-detail pf-sec" role="region" tabindex="0" id="score-${esc(g.id)}" aria-label="Scoreboard for ${esc(g.id)}"><table>
+    <tbody>${head("Our team", g.win)}${byLane(g.us).map(line).join("")}</tbody>
+    <tbody>${head("Opponents", !g.win)}${byLane(g.them).map(line).join("")}</tbody>
   </table></div>`;
 }
 
@@ -4093,30 +3225,33 @@ function renderHistoryPane() {
   const wins = real.reduce((a, g) => a + g.win, 0);
   const remakes = games.length - real.length;
   const sum = `<div class="mh-sum">
-    <span class="chip"><b>${real.length}</b> five-stack game${real.length === 1 ? "" : "s"}${flexOnly ? " · flex only" : ""}</span>
-    ${real.length ? `<span class="chip">${wins}W ${real.length - wins}L · <b>${pct(wins / real.length)}</b></span>` : ""}
-    ${remakes ? `<span class="chip">${remakes} remake${remakes === 1 ? "" : "s"} not counted</span>` : ""}
+    <span><b>${real.length}</b> five-stack game${real.length === 1 ? "" : "s"}${flexOnly ? " · Flex only" : ""}</span>
+    ${real.length ? `<span class="mh-record"><strong>${pct(wins / real.length)}</strong> win rate <span class="mh-meter"><span style="width:${wins / real.length * 100}%"></span></span> ${wins}W · ${real.length - wins}L</span>` : ""}
+    ${remakes ? `<span class="hint">${remakes} remake${remakes === 1 ? "" : "s"} excluded</span>` : ""}
   </div>`;
   const rows = games.slice(0, mhShow).map(g => {
     const remake = g.secs < REMAKE_SECS;
     const open = mhOpen.has(g.id);
+    const result = remake ? "Remake" : g.win ? "Victory" : "Defeat";
+    const queue = QUEUE_NAME[String(g.q)] || "Queue " + g.q;
+    const date = new Date(g.ts).toLocaleString([], {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"});
     const icons = byLane(g.us).map(r =>
-      `<span class="ci" data-tip="${esc(r.rid.split("#")[0])} · ${r.k}/${r.d}/${r.a}"><img src="${champIcon(r.champ)}" alt="${champName(r.champ)}"></span>`).join("");
-    return `<div class="mh-row ${remake ? "remake" : g.win ? "win" : "loss"}${open ? " open" : ""}" data-mh="${g.id}" role="button" tabindex="0" aria-expanded="${open}"
-        aria-label="${open ? "Hide" : "Show"} scoreboard for ${esc(g.id)}"
-        title="Click for the full scoreboard">
-      <span class="res">${remake ? "—" : g.win ? "W" : "L"}</span>
-      <span class="mq">${QUEUE_NAME[String(g.q)] || "Queue " + g.q}${remake ? ` <span class="dim">remake</span>` : ""}</span>
-      <span class="champ-icons">${icons}</span>
-      <span class="dim">${Math.round(g.secs / 60)}min</span>
-      <span class="when">${timeAgo(g.ts)}</span>
-      <span class="chev">▾</span>
+      `<span class="mh-pick" data-initials="${esc(champName(r.champ).slice(0, 2).toUpperCase())}" title="${esc(r.rid.split("#")[0])} · ${esc(champName(r.champ))} · ${r.k}/${r.d}/${r.a}"><img loading="lazy" src="${champIcon(r.champ)}" alt="${esc(champName(r.champ))}"><span>${esc(r.rid.split("#")[0])}</span></span>`).join("");
+    return `<div class="mh-row ${remake ? "remake" : g.win ? "win" : "loss"}${open ? " open" : ""}" data-mh="${esc(g.id)}" role="button" tabindex="0" aria-expanded="${open}"
+        aria-label="${open ? "Hide" : "Show"} scoreboard, ${result}, ${queue}, ${date}, ${Math.round(g.secs / 60)} minutes"${open ? ` aria-controls="score-${esc(g.id)}"` : ""}>
+      <span class="res">${result}</span>
+      <span class="mq">${queue}</span>
+      <span class="mh-picks">${icons}</span>
+      <span class="dim">${Math.round(g.secs / 60)} min</span>
+      <span class="when" title="${date}">${timeAgo(g.ts)}</span>
+      <svg class="chev" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
     </div>${open ? mhScoreboard(g) : ""}`;
   }).join("");
   const more = games.length > mhShow
-    ? `<button class="btn" id="mhMore" style="margin-top:6px">Show ${Math.min(MH_SHOW_STEP, games.length - mhShow)} more of ${games.length - mhShow}</button>`
+    ? `<button class="btn" id="mhMore" type="button">Show ${Math.min(MH_SHOW_STEP, games.length - mhShow)} more of ${games.length - mhShow}</button>`
     : "";
-  $("#ranked").innerHTML = sum + rows + more;
+  $("#ranked").innerHTML = sum + `<div class="mh-list">${rows}</div>` + more;
+  prepareRecordTables();
   document.querySelectorAll("[data-mh]").forEach(el => {
     const toggle = () => {
       const id = el.dataset.mh;
@@ -4130,7 +3265,12 @@ function renderHistoryPane() {
     });
   });
   const moreBtn = $("#mhMore");
-  if (moreBtn) moreBtn.addEventListener("click", () => { mhShow += MH_SHOW_STEP; renderHistoryPane(); });
+  if (moreBtn) moreBtn.addEventListener("click", () => {
+    const next = mhShow;
+    mhShow += MH_SHOW_STEP;
+    renderHistoryPane();
+    document.querySelectorAll("[data-mh]")[next]?.focus();
+  });
 }
 
 // --- leaderboard -----------------------------------------------------------
@@ -4191,9 +3331,10 @@ function showRatingBreakdown(row, scope, button) {
   const dialog = document.createElement("dialog");
   dialog.className = "lb-breakdown";
   dialog.setAttribute("aria-labelledby", "lb-detail-title");
+  dialog.setAttribute("aria-describedby", "lb-detail-context");
   const measures = row.measures ?? [["Win rate", 60], ["Role-adjusted stats", 35], ["Experience", 5]];
   dialog.innerHTML = `<div class="lb-detail-head"><div><h2 id="lb-detail-title">${esc(row.player)}’s rating</h2>
-      <p class="lb-context">${scope} · ${row.games} games · ${row.wins}W–${row.games - row.wins}L</p></div>
+      <p class="lb-context" id="lb-detail-context">${scope} · ${row.games} games · ${row.wins}W–${row.games - row.wins}L</p></div>
       <form method="dialog"><button type="submit" class="lb-dismiss" autofocus aria-label="Close rating breakdown">×</button></form></div>
     <div class="lb-total"><span>Total rating</span><strong>${row.rating.toFixed(1)} <small>/ 100</small></strong></div>
     <dl>${measures.map(([label,max],i) => `<div class="lb-measure" style="--earned:${100*row.points[i]/max}%"><dt>${label}</dt>
@@ -4573,7 +3714,7 @@ function renderBoardPane(tryFallback = true) {
   const snapshot = liveRatings ? D : lbStaticSnapshot;
   if (!snapshot) {
     if (tryFallback) loadLeaderboardFallback();
-    pane.innerHTML = '<div class="empty">' + (lbStaticRequest ? 'Loading Flex rankings…' : 'Flex rankings are unavailable for this snapshot.') + '</div>';
+    pane.innerHTML = '<div class="empty" role="status">' + (lbStaticRequest ? 'Loading Flex rankings…' : 'Flex rankings are unavailable for this snapshot.') + '</div>';
     return;
   }
   const records = snapshot.leaderboard;
@@ -4590,10 +3731,10 @@ function renderBoardPane(tryFallback = true) {
   const cols = [["player","Player"], ["rating","Rating"], ["games","Games"], ["record","W–L"], ["wr","Win rate"],
     ["kda","KDA"], ["csm","CS/min"], ["dpm","DPM"], ["kp","KP"]];
   const head = cols.map(([k,label]) => {
-    if (k === "record") return "<th>W–L</th>";
+    if (k === "record") return '<th scope="col">W–L</th>';
     const selected = key === k;
     const asc = k === "player" ? dir === 1 : dir === -1;
-    return `<th class="sortable${selected ? " sorted" : ""}" aria-sort="${selected ? (asc ? "ascending" : "descending") : "none"}">
+    return `<th scope="col" class="sortable${selected ? " sorted" : ""}" aria-sort="${selected ? (asc ? "ascending" : "descending") : "none"}">
       <button type="button" class="table-action" data-lbsort-button="${k}" aria-label="Sort by ${label}">${label}${selected ? (asc ? " ▲" : " ▼") : ""}</button></th>`;
   }).join("");
   const body = rows.map(r => `<tr data-lb="${esc(r.rid)}">
@@ -4603,17 +3744,17 @@ function renderBoardPane(tryFallback = true) {
       aria-label="Show ${esc(r.player)}’s rating breakdown, ${r.rating.toFixed(1)}">${r.rating.toFixed(1)}<span aria-hidden="true">›</span></button></td><td>${r.games}</td><td>${r.wins}–${r.games - r.wins}</td><td>${pct(r.wr)}</td>
     <td>${r.kda.toFixed(2)}</td><td>${r.csm.toFixed(1)}</td><td>${Math.round(r.dpm)}</td><td>${r.kp == null ? "—" : pct(r.kp)}</td></tr>`).join("");
   const roleChip = (role,label,active) => `<button type="button" class="pf-chip${active ? " active" : ""}"
-    aria-pressed="${active}" data-lbrole="${role}">${label}</button>`;
+    aria-pressed="${active}" data-lbrole="${role}">${ROLE_ICON[role] || ""}${label}</button>`;
   const scope = lbChampion ? `${esc(champName(+lbChampion))} · All roles`
     : ROLE_LABEL[lbRole] || "All roles";
   pane.innerHTML = `<div class="lb-controls">
     <div class="pf-switch" role="group" aria-label="Filter by played role">
       ${roleChip("", "All roles", !lbChampion && !lbRole)}
       ${ROLES.map(r => roleChip(r, ROLE_LABEL[r], !lbChampion && lbRole === r)).join("")}</div>
-    <label>Champion (all roles) <select id="lbChampion"${champions.length ? "" : " disabled"} title="Champions with at least two qualified players"><option value="">${champions.length ? "Choose a champion" : "No contested champions"}</option>
+    <label>Champion across all roles <select id="lbChampion"${champions.length ? "" : " disabled"} title="Champions with at least two qualified players"><option value="">${champions.length ? "Choose a champion" : "No contested champions"}</option>
       ${champions.map(c => `<option value="${c}"${String(c) === lbChampion ? " selected" : ""}>${esc(champName(c))}</option>`).join("")}</select></label></div>
-    <p class="hint"><strong>${scope}</strong> · Ranked Flex · 3+ roster members on the same team · Five games required.
-      ${snapshot.leaderboardAsOf || !liveRatings ? `Saved standings from ${esc((snapshot.leaderboardAsOf || snapshot.generatedAt).slice(0,10))}.` : ""}
+    <p class="hint lb-scope"><strong>${scope}</strong> · Ranked Flex · 3+ squad members on the same team · 5+ games per player.
+      ${snapshot.leaderboardAsOf || !liveRatings ? `Standings saved <time>${esc((snapshot.leaderboardAsOf || snapshot.generatedAt).slice(0,10))}</time>.` : ""}
       ${!snapshot.leaderboardAsOf && snapshot.history?.complete === false ? "Match history is incomplete." : ""}</p>
     <details class="lb-method"><summary>How ratings work</summary><p>A game counts for a roster member who played with at least two other roster members on their team. Each game is compared with other performances on that champion in its played role.
       Rare picks lean more on the role average. Top, mid and bot use 30% KDA, 30% CS/min and 40% DPM.
@@ -4622,17 +3763,20 @@ function renderBoardPane(tryFallback = true) {
       <p>Win rate determines 60% of the rating and role-adjusted stats determine 35%. Both start with ten average games.
       Experience grows with diminishing returns. Full credit is five points at the higher of ${LB_MIN_EXPERIENCE_BENCHMARK} games or the most games played by one player in this selection. Five scored games qualify for a rank, and equal displayed ratings share a rank.
       Win rate and W–L cover the same scored games. Games under five minutes or without a known role and full core stats are excluded.</p></details>
-    ${rows.length ? `<div class="pf-sec lb-table"><table><thead><tr><th>Rank</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`
-      : '<div class="empty">No players have five qualifying games for this selection.</div>'}`;
+    ${rows.length ? `<div class="pf-sec lb-table" tabindex="0" role="region" aria-label="Ranked Flex standings"><table><thead><tr><th scope="col">Rank</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+      : '<div class="empty" role="status">No player has five qualifying games here. Choose another role or champion.</div>'}`;
+  prepareRecordTables();
   document.querySelectorAll(".lb-player img").forEach(img => {
     img.addEventListener("error", () => { img.hidden = true; }, {once:true});
     if (img.complete && !img.naturalWidth) img.hidden = true;
   });
   document.querySelectorAll("[data-lbsort-button]").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.lbsortButton;
+    const left = b.closest(".lb-table").scrollLeft;
     lbSort = { key: k, dir: lbSort.key === k ? -lbSort.dir : 1 };
     renderBoardPane();
-    document.querySelector(`[data-lbsort-button="${k}"]`)?.focus();
+    $(".lb-table").scrollLeft = left;
+    document.querySelector(`[data-lbsort-button="${k}"]`)?.focus({preventScroll:true});
   }));
   document.querySelectorAll("[data-lbrole]").forEach(b => b.addEventListener("click", () => {
     const role = b.dataset.lbrole;
@@ -4653,9 +3797,13 @@ function renderBoardPane(tryFallback = true) {
       return;
     }
     profilePlayer = tr.dataset.lb;
+    pfExpanded = false;
     setPage("profiles");
+    const control = document.querySelector(".pf-roster .active");
+    (control?.offsetWidth ? control : $("#pfMobile"))?.focus();
   }));
 }
+
 
 // Three result sets: champs-only for the roles set in the slots, the full
 // role-agnostic search, and the nightmare blunt rotation (the same search
@@ -4771,7 +3919,12 @@ function spawnSpecter() {
   el.addEventListener("animationend", e => { if (e.target === el) el.remove(); });
   layer.appendChild(el);
 }
+function prefersReducedMotion() {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 function setHaunt(on) {
+  if (prefersReducedMotion()) on = false;
   const layer = $("#hauntLayer");
   if (on && !layer) {
     const l = document.createElement("div");
@@ -4808,40 +3961,62 @@ function renderTabs() {
         These are the lowest model scores,
         not proven losing compositions.</span></span>`
       : "Best compositions found";
-  $("#tabAssigned").classList.toggle("active", activeTab === "assigned");
-  $("#tabOverall").classList.toggle("active", activeTab === "overall");
-  $("#tabWorst").classList.toggle("active", activeTab === "worst");
+  for (const tab of ["Assigned", "Overall", "Worst"]) {
+    const button = $("#tab" + tab);
+    const selected = activeTab === tab.toLowerCase();
+    button.classList.toggle("active", selected);
+    button.setAttribute?.("aria-pressed", String(selected));
+  }
   const results = rankedTabs[activeTab];
   if (!results) {
-    $("#ranked").innerHTML = `<div class="empty">${emptyIcon()}<br>${activeTab === "assigned"
-      ? "Assign a distinct player to all five roles above."
-      : "Check at least 5 players."}</div>`;
+    const needRoles = locked || activeTab === "assigned";
+    const needSquad = D.players.filter(p => included[p.riotId]).length < 5;
+    const guidance = needRoles ? "Assign five different players, then optimize champions."
+      : needSquad ? "Select at least five players in Squad."
+      : "Optimize a lineup or choose a search above to compare picks.";
+    $("#ranked").innerHTML = `<div class="empty" role="status">${guidance}</div>`;
     return;
   }
   renderRanked(uniqueComps ? (results.unique ??= uniqueList(activeTab, results)) : results);
 }
 
 function renderRanked(results) {
-  if (!results.length) { $("#ranked").innerHTML = `<div class="empty">${emptyIcon()}<br>${emptyPoolMessage()}</div>`; return; }
-  $("#ranked").innerHTML = `<table>
-    <tr><th></th>
-    <th>Score<span class="info" tabindex="0">i<span class="tip">
-      Uncalibrated recommendation score, out of 100: average slot evidence and matchup adjustments.
-      This is not a probability of winning. Search considers every eligible manual pick,
-      respecting filters, locks, players, roles and distinct champions. Unproven roles are excluded
-      unless you enable them or explicitly lock a pick.</span></span></th>
-    <th>Comp</th></tr>
-    ${results.map((r, i) => `
-      <tr class="comp-row" data-i="${i}" style="--i:${i}" title="Click to load into the builder">
-        <td><button type="button" class="table-action rank ${i === 0 && activeTab === "worst" ? "rneg" : i < 3 ? "r" + (i + 1) : ""}" aria-label="Load composition ${i + 1}, score ${scoreText(r.total)}">${i + 1}</button></td>
-        <td><div class="wr-cell"><b>${scoreText(r.total)}</b><div class="wr-bar"><div style="width:${r.total * 100}%"></div></div></div></td>
-        <td class="champ-icons">${r.assign.map(a =>
-          `<span class="ci" data-tip="${a.player.split("#")[0]} · ${ROLE_LABEL[a.role]}"><img src="${champIcon(a.champ)}" alt="${champName(a.champ)}"></span>`).join("")}</td>
-      </tr>`).join("")}
-  </table>`;
-  document.querySelectorAll(".comp-row").forEach(tr =>
-    tr.addEventListener("click", () => applyComp(results[+tr.dataset.i])));
+  if (!results.length) {
+    $("#ranked").innerHTML = `<div class="empty" role="status">${emptyPoolMessage()}</div>`;
+    return;
+  }
+  const rows = results.map((result, i) => {
+    const changes = result.assign.filter((a, j) => a.player !== slots[j].player || a.champ !== slots[j].champ);
+    const current = changes.length === 0;
+    const pair = a => `${ROLE_LABEL[a.role]} · ${champName(a.champ)} (${a.player.split("#")[0]})`;
+    const changeText = current ? "Current lineup" : changes.map(pair).join(", ");
+    const picks = result.assign.map(a => {
+      const changed = changes.includes(a);
+      return `<span class="result-pick${changed ? " changed" : ""}">
+        <img src="${champIcon(a.champ)}" alt="">
+        <span><b>${esc(champName(a.champ))}</b><small>${esc(a.player.split("#")[0])}</small></span>
+      </span>`;
+    }).join("");
+    return `<button type="button" class="comp-row${current ? " current" : ""}" data-i="${i}"
+      aria-label="Load composition ${i + 1}, score ${scoreText(result.total)}. ${esc(changeText)}" aria-pressed="${current}">
+      <span class="row-score"><span class="rank">${i+1}</span><b>${(result.total * 100).toFixed(1)}</b></span>
+      ${picks}
+      <span class="row-change">${esc(changeText)}</span>
+    </button>`;
+  }).join("");
+  $("#ranked").innerHTML = `<div class="result-grid">
+    <div class="rank-columns"><span>Score/100</span>${ROLES.map(role => `<span>${ROLE_LABEL[role]}</span>`).join("")}</div>
+    ${rows}
+  </div>`;
+  document.querySelectorAll(".comp-row").forEach(button => button.addEventListener("click", () => {
+    const index = Number(button.dataset.i);
+    applyComp(results[index]);
+    renderTabs();
+    document.querySelector(`.comp-row[data-i="${index}"]`)?.focus({ preventScroll: true });
+    announce(`Loaded composition ${index + 1}. Score ${scoreText(results[index].total)}.`);
+  }));
 }
+
 
 // Hand locks on champs that have since died (banned, taken, fearless-spent)
 // survive passive re-optimization so the user's pick is never yanked out from
@@ -4921,6 +4096,8 @@ function mascotHTML(text) {
 
 async function askMascot(text) {
   chatBusy = true;
+  $("#chatForm button").disabled = true;
+  $("#chatLog").setAttribute("aria-busy", "true");
   chatBubble("user", text);
   chatHistory.push({ role: "user", content: text });
   const log = $("#chatLog");
@@ -4965,38 +4142,59 @@ async function askMascot(text) {
     chatHistory.push({ role: "assistant", content: reply });
   } catch {
     if (!reply) bubble.textContent =
-      "The worker hung up on me. N-not that I cared about your question — try again in a moment.";
+      "I lost the connection. Please send your question again.";
   } finally {
     row.classList.remove("streaming");
     $("#mascotBtn").classList.remove("thinking");
     chatBusy = false;
+    $("#chatForm button").disabled = false;
+    $("#chatLog").setAttribute("aria-busy", "false");
   }
 }
 
 function initMascotChat() {
   const dock = $("#chatDock"), fab = $("#chatFab"), input = $("#chatInput");
+  const compact = matchMedia("(max-width: 739px)");
+  compact.addEventListener("change", () => { fab.hidden = !dock.hidden && !compact.matches; });
+  let trigger = fab;
   const setOpen = open => {
+    if (open) trigger = document.activeElement === $("#mascotBtn") ? $("#mascotBtn") : fab;
+    $("#mascotBtn").setAttribute("aria-expanded", String(open));
+    fab.setAttribute("aria-expanded", String(open));
     dock.hidden = !open;
-    fab.hidden = open;  // the corner bubble stands in for the closed dock
-    if (!open) return;
+    fab.hidden = open && !compact.matches;
+    if (!open) { trigger.focus({ preventScroll: true }); return; }
     if (!$("#chatLog").children.length)
       chatBubble("bot", liveMode
         ? "W-what do you want? …Fine. Ask about the group — records, duos, comps, whatever. It's not like I've memorized all your stats or anything."
-        : "Hmph. The worker's unreachable, so I couldn't answer you even if I wanted to. Which I don't. (Try again when it's back.)");
-    input.focus();
+        : "Chat is offline. You can still build a team using saved records. Reload to reconnect.");
+    input.disabled = !liveMode;
+    $("#chatForm button").disabled = !liveMode || chatBusy;
+    (liveMode ? input : $("#chatClose")).focus();
   };
+  dock.addEventListener("keydown", e => {
+    if (e.key === "Escape") setOpen(false);
+  });
+  document.addEventListener("focusin", event => {
+    if (!dock.hidden && !dock.contains(event.target) && !event.target.closest("#mascotBtn, #chatFab")) {
+      dock.hidden = true;
+      fab.hidden = false;
+      $("#mascotBtn").setAttribute("aria-expanded", "false");
+      fab.setAttribute("aria-expanded", "false");
+    }
+  });
   $("#mascotBtn").addEventListener("click", () => setOpen(dock.hidden));
-  fab.addEventListener("click", () => setOpen(true));
+  fab.addEventListener("click", () => setOpen(dock.hidden));
   $("#chatClose").addEventListener("click", () => setOpen(false));
   input.addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); $("#chatForm").requestSubmit(); }
-    if (e.key === "Escape") setOpen(false);
   });
   $("#chatForm").addEventListener("submit", e => {
     e.preventDefault();
     const text = input.value.trim();
     if (!text || chatBusy || !liveMode) return;
     input.value = "";
+    input.focus({ preventScroll: true });
     askMascot(text);
   });
 }
@@ -5107,7 +4305,16 @@ function renderChips() {
   if (flexOnly) chips.push(`<b>personal: flex only</b>`);
   if (strictRole) chips.push(`<b>role-weighted WRs</b>`);
   chips.push(D.history ? (D.history.complete ? `history current · 2026 ranked season` : `history incomplete · ${D.history.status || "catching up"}`) : "history coverage unknown");
-  $("#sub").innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join("");
+  const coverage = !D.history ? "Coverage unknown" : D.history.complete ? "Current" : "Partial history";
+  $("#sub").innerHTML = `<details class="data-status">
+    <summary><span>Patch ${esc(META?.patch || "—")}</span>
+      <span class="${D.history?.complete ? "current" : "partial"}">${coverage}</span>
+      <span class="caret" aria-hidden="true"></span>
+    </summary>
+    <div class="data-pop"><b>${liveMode ? "Live data" : "Saved data"}</b>
+      ${chips.map(c => `<div>${c}</div>`).join("")}
+    </div>
+  </details>`;
 }
 
 async function requestJSON(url, options = {}, timeoutMs = 8000) {
@@ -5135,8 +4342,6 @@ async function loadStatic() {
   return players?.history?.policy === "2026-ranked-flex-v1" ? { players, meta, profiles: profiles?.policy === players.history.policy ? profiles : null } : null;
 }
 
-const REFRESH_LABEL = `<span class="spin">⟳</span> Refresh`;
-
 // Ask the worker to pull the group's newest games, then re-render if anything
 // landed. Runs on page load too (silent = no feedback flash unless games were
 // found); the worker's 3-minute debounce makes that free.
@@ -5144,8 +4349,9 @@ async function doRefresh(silent = false) {
   const btn = $("#refreshBtn");
   if (btn.disabled) return;
   btn.disabled = true; btn.classList.add("busy");
-  const restore = () => { btn.innerHTML = REFRESH_LABEL; btn.disabled = false; };
-  const flash = msg => { btn.innerHTML = msg; setTimeout(restore, 2500); };
+  const note = $("#refreshNote");
+  const restore = () => { note.hidden = true; btn.disabled = false; };
+  const flash = msg => { note.hidden = false; note.textContent = msg; setTimeout(restore, 2500); };
   try {
     // A bounded chunk prevents a large migration or retrying failure from
     // trapping the UI. The worker persists pending work for the next click.
@@ -5182,12 +4388,12 @@ function initRefreshButton() {
 function initRoleToggle() {
   const t = $("#roleToggle");
   t.classList.toggle("active", strictRole);
+  t.setAttribute("aria-pressed", String(strictRole));
   t.addEventListener("click", () => {
     strictRole = !strictRole;
     localStorage.setItem("strictRole", strictRole ? "1" : "0");
     t.classList.toggle("active", strictRole);
-    const m = $("#roleToggle2");
-    if (m) m.classList.toggle("active", strictRole);
+    t.setAttribute("aria-pressed", String(strictRole));
     indCache = {}; candCache = {};  // scores depend on the mode
     const had = !!rankedTabs[rolesLocked() ? "assigned" : activeTab];
     rankedTabs.assigned = rankedTabs.overall = rankedTabs.worst = null;
@@ -5199,6 +4405,7 @@ function initRoleToggle() {
 function initDraftToggle() {
   const t = $("#draftToggle");
   t.classList.toggle("active", draftMode);
+  t.setAttribute("aria-pressed", String(draftMode));
   document.body.classList.toggle("drafting", draftMode);
   setDraftLive(draftMode);
   t.addEventListener("click", () => {
@@ -5206,6 +4413,7 @@ function initDraftToggle() {
     autoSwapNote = null;
     localStorage.setItem("draftMode", draftMode ? "1" : "0");
     t.classList.toggle("active", draftMode);
+    t.setAttribute("aria-pressed", String(draftMode));
     document.body.classList.toggle("drafting", draftMode);
     if (!draftMode) { allyLock.clear(); winLog = []; }  // locks and the trend are draft-scoped, like the bans
     setDraftLive(draftMode);
@@ -5226,20 +4434,54 @@ function initThemeToggle() {
 }
 
 (async () => {
+  document.addEventListener("error", e => {
+    const image = e.target;
+    if (image.tagName !== "IMG") return;
+    if (image.dataset.fallback) {
+      image.src = image.dataset.fallback;
+      delete image.dataset.fallback;
+    } else {
+      image.hidden = true;
+    }
+  }, true);
+  document.addEventListener("keydown", e => {
+    const status = $(".data-status[open]");
+    if (e.key === "Escape" && status) {
+      status.open = false;
+      status.querySelector("summary").focus();
+    }
+    if (e.key === "Escape" && e.target.closest(".info")) e.target.blur();
+  });
+  document.addEventListener("pointerdown", e => {
+    const status = $(".data-status[open]");
+    if (status && !status.contains(e.target)) status.open = false;
+    if (!e.target.closest(".rift-pop")) $(".rift-pop")?.remove();
+  });
+  initThemeToggle();
+  matchMedia("(min-width: 1100px)").addEventListener("change", () => {
+    const panel = $("#squadCard");
+    if (!panel) return;
+    const expanded = squadExpanded[squadLayout()];
+    if (!expanded && panel.contains(document.activeElement)) panel.querySelector("summary").focus({ preventScroll: true });
+    panel.open = expanded;
+  });
   const live = await loadLive();
   liveMode = !!live;
   const data = live || await loadStatic();
   if (!data) {
     $("#sub").innerHTML = "";
-    $("#app").innerHTML = `<div class="card empty">
-      <p><b>Current-season ranked flex history is unavailable.</b></p>
+    $("#app").innerHTML = `<div class="card empty load-error" role="alert">
+      <h2>Current-season ranked Flex history is unavailable</h2>
       <p>Try again after the live stats service refreshes or a current-season snapshot is published.</p>
+      <button class="btn primary" id="retry">Retry loading data</button>
     </div>`;
+    $("#retry").addEventListener("click", () => location.reload());
     return;
   }
+  initNavigation();
   RAW = data;
+  document.body.classList.remove("starting");
   applyCurrent();
-  initThemeToggle();
   initMascotChat();
   initRoleToggle();
   initDraftToggle();

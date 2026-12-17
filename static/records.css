@@ -1,0 +1,320 @@
+/* Shared record views. Constrain scrolling to genuinely wide comparisons. */
+.records #ranked { min-width: 0; overflow: visible; }
+.records .records-row, .records .pf-foot, .records .mh-sum, .records .mh-record {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px;
+}
+.records .records-row { justify-content: space-between; margin-bottom: 12px; }
+.records .records-label {
+  color: var(--gold); font: 650 18px/1.2 var(--title); letter-spacing: .055em; text-transform: uppercase;
+}
+.records .pf-sec { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.records .pf-sec:focus-visible { outline-offset: 2px; }
+.records #ranked table {
+  width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px;
+  font-variant-numeric: tabular-nums; line-height: 1.45;
+}
+.records .pf-sec :is(th, td) {
+  white-space: nowrap; text-align: right; vertical-align: middle; padding: 9px 12px;
+  border: 0; border-bottom: 1px solid var(--outline-variant); background: transparent; border-radius: 0;
+}
+.records .pf-sec th {
+  font-size: 12px; font-weight: 550; color: var(--text-secondary); background: var(--layer-2);
+  letter-spacing: normal; text-transform: none; padding-block: 4px;
+}
+.records .pf-sec :is(th,td):first-child, .records .lb-table :is(th,td):nth-child(2) { text-align: left; }
+.records .pf-sec .sorted { color: var(--accent); }
+.records .pf-sec th button { min-height: 34px; }
+.records .pf-sec .table-action:focus-visible { outline-offset: 1px; }
+.records .pf-sec tbody tr:hover td, .records .pf-sec tr:focus-within td { background: var(--hover-layer); }
+.records .wr-cell { justify-content: end; gap: 9px; }
+.records .wr-bar { display: block; flex: 1; width: auto; height: 5px; background: var(--layer-3); border-radius: 3px; overflow: hidden; }
+.records .wr-bar > div { height: 100%; background: var(--accent); }
+.records .pf-champ { gap: 9px; font-weight: 550; }
+.records .pf-champ img { width: 32px; height: 32px; border-radius: 5px; }
+.records .pf-champ svg, .records .pf-qrow .qname small { display: block; }
+.records .pf-kda b { color: var(--text-primary); margin-left: 8px; }
+.records .pf-kda { color: var(--text-secondary); }
+.records .pf-chip { min-height: 38px; font-size: 13px; }
+.records .pf-switch { gap: 6px; }
+.records :is(.pf-glossary,.lb-method) p { max-width: 85ch; font-size: 13px; line-height: 1.65; margin-top: 8px; color: var(--text-secondary); }
+.records .empty { padding: 32px 16px; color: var(--text-secondary); text-align: center; }
+.records .hint { color: var(--text-secondary); }
+
+/* A single identity band links a player's rank, queue records and role shares. */
+.records .pf-mobile { display: none; }
+.records .pf-roster { margin: 0 0 18px; }
+.records .pf-roster .pf-chip { padding-inline: 9px 11px; }
+.records .pf-head {
+  display: grid; grid-template-columns: minmax(242px, 1fr) minmax(262px, 1fr) minmax(292px, 1.1fr);
+  gap: clamp(16px, 2.5vw, 46px); align-items: center; padding-block: 18px 22px; margin-bottom: 24px;
+  border-block: 1px solid var(--outline-variant);
+}
+.records .pf-identity { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.records .pf-head .avatar { height: 70px; width: 70px; border-radius: 50%; outline: 1px solid var(--outline); outline-offset: 3px; }
+.records .pf-name { font-size: clamp(18px,1.65vw,24px); letter-spacing: -.03em; overflow-wrap: anywhere; margin-bottom: 6px; }
+.records .pf-name .tag { font-size: 14px; letter-spacing: 0; }
+.records .pf-rankline { line-height: 1.7; }
+.records .pf-queues { margin: 0; gap: 12px; min-width: 0; }
+.records .pf-qrow { font-size: 13px; gap: 10px; white-space: nowrap; }
+.records .pf-qrow .qname { width: 65px; font-weight: 550; color: var(--text-primary); }
+.records .pf-qrow .qname small { font-size: 11px; font-weight: 400; color: var(--text-muted); }
+.records .pf-qrow > b { min-width: 6ch; text-align: right; }
+.records .pf-qrow > span:last-child { min-width: 9ch; text-align: right; }
+.records .pf-qrow .wr-bar { max-width: none; }
+.records .pf-roles { padding-left: clamp(16px, 2vw, 36px); border-left: 1px solid var(--outline-variant); }
+.records .pf-roles .records-label { font-size: 16px; margin-bottom: 9px; }
+.records .pf-roles .prow { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+.records .pf-roles .plabel { display: flex; align-items: center; gap: 6px; width: 72px; font-size: 12px; color: var(--text-secondary); }
+.records .pf-roles .pmeter { background: var(--layer-3); height: 5px; min-width: 15px; flex: 1; border-radius: 4px; overflow: hidden; }
+.records .pf-roles .pmeter > div { height: 100%; background: var(--accent); }
+.records .pf-roles .pdpm { color: var(--text-muted); width: 62px; font-size: 12px; text-align: right; }
+.records .pf-roles .pstatus { font-size: 12px; font-weight: 600; padding: 0; min-width: 35px; text-align: right; background: none; }
+.records .pf-grid { grid-template-columns: minmax(0, 2.1fr) minmax(325px, 1fr); gap: clamp(20px, 2.5vw, 44px); }
+.records .pf-champs .wr-bar { max-width: 68px; min-width: 35px; }
+.records .pf-champs :is(th,td) { padding-inline: 9px; }
+.records .pf-foot { justify-content: space-between; align-items: start; margin-top: 10px; }
+.records .pf-foot :is(summary,.pf-expand), .records .lb-method summary { min-height: 34px; line-height: 34px; }
+.records .pf-expand { color: var(--accent); font-size: 13px; font-weight: 550; text-align: left; }
+.records .pf-expand:hover { text-decoration: underline; }
+.records .pf-duo, .records .pf-mrow {
+  margin: 0; background: transparent; border-radius: 0; padding: 10px 2px;
+  border-bottom: 1px solid var(--outline-variant); line-height: 1.45; font-size: 13px;
+}
+.records .pf-duo .who { min-width: 0; overflow-wrap: anywhere; }
+.records .pf-duo .who span { font-size: 12px; }
+.records .pf-duo img { width: 32px; height: 32px; border-radius: 50%; }
+.records .pf-duo .syn-chip { padding: 0; background: none; text-align: right; min-width: 72px; font-size: 12px; white-space: nowrap; }
+.records .pf-duo .pos { color: var(--positive); }
+.records .pf-duo .neg { color: var(--negative); }
+.records .pf-partners > p { margin-top: 12px; }
+.records .pf-recent { margin-top: 28px; }
+.records .pf-mrow {
+  display: grid; grid-template-columns: 20px 34px minmax(148px, .8fr) minmax(162px, 1fr) minmax(280px, 2fr) auto;
+  padding: 9px 15px; gap: 10px;
+}
+.records .pf-mrow .when { margin: 0; justify-self: end; }
+.records .pf-mrow img { width: 34px; height: 34px; border-radius: 6px; }
+
+/* Team history keeps five role positions aligned across every game. */
+.records .mh-sum { color: var(--text-secondary); margin: 0 0 20px; gap: 10px 22px; }
+.records .mh-sum b, .records .mh-sum strong { font-weight: 650; color: var(--text-primary); font-size: 17px; }
+.records .mh-record { gap: 6px; }
+.records .mh-meter { display: block; width: clamp(60px, 9vw, 145px); margin-inline: 7px; background: var(--negative); border-radius: 4px; overflow: hidden; }
+.records .mh-meter > span { display: block; height: 5px; background: var(--positive); }
+.records .mh-list { border-top: 1px solid var(--outline-variant); }
+.records .mh-row {
+  display: grid; grid-template-columns: 73px 76px minmax(0,1fr) 62px 72px 18px;
+  align-items: center; margin: 0; gap: clamp(8px,1.1vw,20px); padding: 13px 16px;
+  font-size: 13px; background: none; border-radius: 0; border-bottom: 1px solid var(--outline-variant);
+  opacity: 1; transition: background var(--quick) var(--ease-standard);
+}
+.records .mh-row:hover, .records .mh-row.open { background: var(--layer-2); }
+.records .mh-row:focus-visible { outline-offset: -2px; outline-color: var(--focus); }
+.records .mh-row .res { width: auto; font-size: 14px; }
+.records .mh-row .mq { min-width: 0; color: var(--text-secondary); font-weight: 500; }
+.records .mh-row .when, .records .mh-row > .dim { justify-self: end; margin: 0; white-space: nowrap; }
+.records .mh-picks { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); align-items: center; gap: 10px; }
+.records .mh-pick { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+.records .mh-pick:has(> img[hidden])::before {
+  content: attr(data-initials); display: grid; place-items: center; flex: none;
+  color: var(--text-secondary); background: var(--layer-2); border: 1px solid var(--outline);
+  font-size: 11px; line-height: 1; font-weight: 600; box-sizing: border-box;
+}
+.records .mh-pick img, .records .mh-pick:has(> img[hidden])::before { width: 34px; height: 34px; flex: none; border-radius: 6px; }
+.records .mh-pick > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.records .mh-detail { margin: 0; padding: 8px 16px 18px; background: var(--surface); }
+.records .mh-detail tbody th { padding-block: 11px; background: transparent; color: var(--text-secondary); }
+.records .mh-detail tbody + tbody th { padding-top: 20px; }
+.records .mh-detail td { padding-block: 6px; }
+.records .mh-detail .wr-cell > span { min-width: 13ch; }
+.records .mh-detail .wr-bar { max-width: 150px; min-width: 68px; }
+.records .mh-detail tbody + tbody .wr-bar > div { background: var(--enemy); }
+.records #mhMore { margin: 20px auto 0; display: flex; min-height: 42px; }
+
+/* Common filters on top. The rating remains the only accented measure. */
+.records .lb-controls { justify-content: space-between; gap: 14px; }
+.records .lb-controls label { color: var(--text-secondary); font-size: 13px; }
+.records .lb-controls select { min-height: 40px; width: min(200px,100%); min-width: 0; }
+.records .lb-scope { margin-top: 16px; color: var(--text-secondary); font-size: 13px; }
+.records .lb-scope strong { color: var(--gold); }
+.records .lb-method { margin: 0 0 11px; }
+.records .lb-method[open] { margin-bottom: 20px; }
+.records .lb-table .lb-player { gap: 10px; min-height: 38px; }
+.records .lb-player:hover { color: var(--accent); }
+.records .lb-player img { width: 34px; height: 34px; }
+.records .lb-rank { font: 650 19px var(--title); }
+.records .lb-rank.g { color: var(--gold); }
+.records .lb-rank.s { color: var(--text-secondary); }
+.records .lb-rank.b { color: var(--enemy); }
+.records .lb-table td { padding-block: 8px; font-size: 14px; }
+.records .lb-table .lb-rating {
+  line-height: 1; min-height: 36px; min-width: 68px; justify-content: space-between;
+  font-size: 15px; color: var(--accent); background: var(--accent-dim); padding-inline: 9px; font-weight: 650;
+}
+.records .lb-table .lb-rating span { font-size: 21px; font-weight: 400; }
+.records .lb-table .lb-rating:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+dialog.lb-breakdown { width: min(420px,calc(100% - 24px)); padding: clamp(16px, 3vw, 26px); overscroll-behavior: contain; }
+dialog.lb-breakdown::backdrop { background: rgb(3 10 15 / 72%); }
+.lb-breakdown .lb-detail-head { align-items: start; }
+.lb-breakdown .lb-dismiss { display: grid; place-items: center; line-height: 1; font-size: 25px; }
+.lb-breakdown .lb-dismiss:hover { background: var(--layer-3); }
+.lb-breakdown .lb-total {
+  padding: 13px 0; background: transparent; border-radius: 0; border-block: 1px solid var(--outline-variant);
+  margin: 20px 0;
+}
+.lb-breakdown .lb-total > span { font: 650 17px var(--title); text-transform: uppercase; letter-spacing: .06em; color: var(--gold); }
+.lb-breakdown .lb-total strong { font: 650 33px/1 var(--title); }
+.lb-breakdown .lb-total small { font: 500 13px "Inter",system-ui,sans-serif; }
+.lb-breakdown .lb-measure::after { height: 6px; }
+.lb-breakdown .lb-benchmark:first-of-type { margin-top: 22px; }
+
+/* Below-threshold records are grouped by owner, without implying a draft ban. */
+.records .ban-toolbar b { color: var(--gold); font-weight: 650; }
+.records .ban-toolbar .hint { margin-top: 4px; }
+.records .ban-toolbar button { min-height: 38px; font-size: 13px; padding-inline: 14px; }
+.records .ban-files { grid-template-columns: repeat(auto-fit,minmax(min(100%,315px),1fr)); align-items: start; gap: 24px 20px; }
+.records .ban-file { border: 0; border-radius: 0; }
+.records .ban-file h3 { gap: 10px; background: var(--layer-2); padding: 11px 12px; font-size: 14px; color: var(--text-primary); border-radius: 6px 6px 0 0; }
+.records .ban-file h3 span { min-width: 0; overflow-wrap: anywhere; }
+.records .ban-file h3 small { color: var(--text-muted); display: inline; font-weight: 400; margin-left: 4px; }
+.records .ban-file .avatar { width: 32px; height: 32px; }
+.records .ban-file .ban-count { margin-left: auto; color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+.records .ban-file li { padding: 12px; gap: 11px; border: 0; border-bottom: 1px solid var(--outline-variant); }
+.records .ban-file li img { width: 38px; height: 38px; filter: none; }
+.records .ban-file li strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.records .ban-record b { font-weight: 650; }
+
+@media (max-width: 1260px) {
+  .records .pf-grid { grid-template-columns: minmax(0, 1fr) minmax(290px, 31%); gap: 22px; }
+  .records .pf-head { gap: 20px; }
+  .records .pf-head .avatar { width: 52px; height: 52px; }
+  .records .pf-champs .wr-bar { display: none; }
+  .records .mh-row { grid-template-columns: 72px 70px minmax(0, 1fr) 56px 65px 18px; }
+  .records .mh-pick { flex-direction: column; gap: 4px; }
+  .records .mh-pick > span { max-width: 100%; }
+}
+@media (max-width: 1090px) {
+  .records .pf-grid { grid-template-columns: minmax(0,1fr); }
+  .records .pf-head { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: 14px 24px; }
+  .records .pf-roles { grid-area: 1/2/3/3; }
+  .records .pf-queues { max-width: 410px; }
+  .records .pf-champs .wr-bar { display: block; }
+  .records .pf-roster { display: none; }
+  .records .pf-mobile { display: flex; gap: 12px; align-items: center; font-weight: 550; margin-bottom: 16px; }
+  .records .pf-mobile select { max-width: 320px; }
+  .records .lb-controls { align-items: start; }
+  .records .mh-picks { display: flex; gap: 7px; }
+  .records .mh-pick > span { display: none; }
+  .records .lb-table :is(th,td) { padding-inline: 9px; }
+}
+@media (max-width: 840px) {
+  .records .pf-champs .wr-bar { display: none; }
+  .records .pf-mrow { grid-template-columns: 16px 32px minmax(96px,1fr) auto; column-gap: 9px; row-gap: 5px; padding: 10px 12px; }
+  .records .pf-mrow .game-details { grid-column: 3 / -1; font-size: 12px; }
+  .records .pf-mrow .when { grid-column: 4; grid-row: 1; }
+  .records .pf-mrow > .pf-kda, .records .pf-mrow > .dim:not(.game-details) { grid-column: 3 / -1; }
+  .records .mh-row { gap: 9px; padding-inline: 12px; }
+  .records .mh-pick img, .records .mh-pick:has(> img[hidden])::before { width: 30px; height: 30px; }
+  .records .mh-detail { padding-inline: 8px; }
+  .records .pf-sec :is(th,td) { padding-inline: 8px; }
+  .records .pf-sec .table-action { min-height: 40px; }
+  .records .lb-controls label { white-space: normal; flex-wrap: wrap; }
+}
+@media (max-width: 680px) {
+  .records .pf-head { grid-template-columns: minmax(0,1fr); padding-block: 18px; margin-bottom: 20px; }
+  .records .pf-roles { grid-area: auto; border: 0; padding-left: 0; margin-top: 4px; }
+  .records .pf-qrow { gap: 7px; font-size: 12px; }
+  .records .pf-qrow .qname { width: 60px; }
+  .records .pf-identity { gap: 12px; }
+  .records .pf-duo { gap: 7px; }
+  .records .pf-duo img { width: 26px; height: 26px; }
+  .records .pf-duo .syn-chip { min-width: 62px; font-size: 11px; }
+  .records .pf-duo .who span { display: block; line-height: 1.35; }
+  .records .pf-mrow { padding-left: 10px; padding-right: 3px; }
+  .records .pf-mrow .mname { min-width: 0; overflow-wrap: anywhere; }
+  .records .pf-mrow .when { font-size: 12px; }
+  .records .pf-foot { gap: 0 16px; }
+  .records .mh-sum, .records .mh-record { font-size: 13px; }
+  .records .mh-sum { margin-bottom: 14px; gap: 4px; justify-content: space-between; }
+  .records .mh-sum b, .records .mh-sum strong { font-size: 14px; }
+  .records .mh-record { order: 1; width: 100%; }
+  .records .mh-meter { flex: 1; margin-inline: 4px; width: auto; min-width: 20px; }
+  .records .mh-row {
+    grid-template-columns: auto minmax(0,1fr) auto 18px; grid-template-rows: auto auto;
+    gap: 9px 10px; padding: 12px 10px 12px 13px;
+  }
+  .records .mh-row .res { font-size: 13px; }
+  .records .mh-picks { grid-row: 2; grid-column: 1 / 3; gap: clamp(4px,1.4vw,9px); }
+  .records .mh-pick img, .records .mh-pick:has(> img[hidden])::before { width: clamp(24px,7.9vw,32px); height: clamp(24px,7.9vw,32px); border-radius: 4px; }
+  .records .mh-row .chev { grid-area: 1/4/3/5; }
+  .records .mh-row .when { grid-column: 3; grid-row: 1; }
+  .records .mh-row > .dim { grid-column: 3; grid-row: 2; }
+  .records .lb-controls label { flex-direction: column; align-items: stretch; width: 100%; gap: 6px; }
+  .records .lb-controls select, .records .pf-mobile select { width: 100%; max-width: none; min-width: 0; font-size: 16px; min-height: 44px; }
+  .records .lb-controls .pf-switch { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: 100%; }
+  .records .lb-controls .pf-chip { min-height: 42px; padding: 6px 4px; gap: 4px; }
+  .records .lb-scope { font-size: 12px; margin-top: 12px; }
+  .records .lb-table .lb-player { gap: 6px; font-size: 13px; }
+  .records .lb-player img { width: 26px; height: 26px; }
+  .records .lb-table .lb-rating { min-width: 60px; font-size: 14px; }
+  .records .lb-rank { font-size: 17px; }
+  .records .ban-files { gap: 20px; }
+  .records .ban-file li { padding: 11px 6px; }
+  .records .ban-file h3 { gap: 8px; padding: 10px; }
+  .records .ban-file li img { height: 32px; width: 32px; }
+  .records .ban-file li strong { font-size: 13px; }
+}
+@media (max-width: 390px) {
+  .records .lb-controls .pf-chip svg { display: none; }
+  .records .ban-file h3 small { display: block; margin-left: 0; }
+  .records .pf-roles .prow { gap: 5px; }
+  .records .pf-duo .who span { font-size: 11px; }
+  .records .pf-duo .syn-chip { min-width: 0; }
+}
+@media (pointer: coarse) {
+  .records .pf-chip, .records .ban-toolbar button, .records .pf-sec .table-action,
+  .records .lb-table .lb-rating, .records .pf-foot :is(summary,.pf-expand), .records .lb-method summary { min-height: 44px; }
+}
+
+/* Keep the subject in view while panning metric columns on touch screens. */
+@media (max-width: 1300px), (pointer: coarse) {
+  .records .pf-sec { scroll-padding-inline: min(38vw, 186px) 12px; }
+  .records .pf-sec:not(.lb-table) tr > :first-child:not([colspan]),
+  .records .lb-table tr > :nth-child(2) {
+    position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 var(--outline-variant);
+  }
+  .records .pf-sec:not(.lb-table) tr > td:first-child:not([colspan]),
+  .records .lb-table tr > td:nth-child(2) { background: var(--surface); }
+  .records .mh-detail tr > th:first-child { background: var(--surface); }
+  .records .pf-sec tr:is(:hover,:focus-within) td:is(:first-child,:nth-child(2)) { background: var(--layer-2); }
+}
+@media (max-width: 680px) {
+  .records .pf-sec .pf-champ, .records .lb-table .lb-player {
+    width: clamp(122px,38vw,165px); white-space: normal; text-align: left;
+    overflow-wrap: anywhere; line-height: 1.35; font-size: 12px; gap: 6px;
+  }
+  .records .pf-champ img { width: 25px; height: 25px; flex: none; }
+  .records .pf-sec :is(td,th) { font-size: 12px; }
+  .records .pf-champ svg { width: 13px; height: 13px; }
+  .records .pf-champ > span, .records .pf-champ > b { min-width: 0; overflow-wrap: anywhere; }
+  .records .pf-champ > span:has(svg) { flex: none; }
+  .records .mh-detail tr > th:first-child { width: clamp(115px,38vw,165px); white-space: normal; }
+  .records .pf-sec :is(th,td) { padding-inline: 7px; }
+  .records .lb-table tr > :first-child { padding-inline: 4px; }
+}
+@media (pointer: coarse) {
+  .records .pf-mobile select, .records .lb-controls select { font-size: 16px; min-height: 44px; }
+  .records .lb-controls .pf-chip { min-height: 44px; }
+}
+.records .mh-identity small { display: block; font-weight: 400; color: var(--text-muted); line-height: 1.35; }
+.records .lb-scope time { white-space: nowrap; }
+@media (max-width: 680px) {
+  .records .mh-identity small { font-size: 11.5px; }
+  .records .mh-detail .pf-champ > svg { display: none; }
+  .records .pf-sec.more-right { mask-image: linear-gradient(to left, transparent, black 28px); }
+  .records .pf-sec.scrollable::before {
+    content: "Scroll for more stats →"; display: block; position: sticky; left: 0; padding-block: 3px 9px;
+    color: var(--text-secondary); font-size: 12px;
+  }
+}
+.records .pf-sec.scrollable:not(.more-right)::before { content: "← Scroll back"; }
